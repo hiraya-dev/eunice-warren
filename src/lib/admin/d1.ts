@@ -824,7 +824,10 @@ export function createD1AdminStore(database: D1Database): AdminStore {
     const target = input.seatCount;
     if (target < activeAfterRetire.length) {
       for (const seat of activeAfterRetire.slice(target)) {
-        if (seat.name)
+        const inputSeat = input.seats.find(
+          (candidate) => candidate.id === seat.id && !candidate.retire,
+        );
+        if (seat.name || inputSeat?.name.trim())
           return validationError(
             `Seat ${seat.slot} has activity. Review or retire this seat first.`,
           );

@@ -811,6 +811,46 @@ test("D1 validates every seat in a multi-seat shrink before writing", async () =
   safe.close();
 });
 
+test("D1 rejects a draft name on a seat removed by a multi-seat shrink", async () => {
+  const database = setupFourSeats();
+  const result = await createD1AdminStore(database).saveHousehold(
+    {
+      id: "alpha",
+      updatedAt: now,
+      displayName: "Changed",
+      notes: "changed",
+      seatCount: 2,
+      seats: fourSeatInput({ 3: { name: " Guest " } }),
+    },
+    "host@example.com",
+  );
+  assert.deepEqual(result, {
+    ok: false,
+    message: "Seat 3 has activity. Review or retire this seat first.",
+  });
+  assert.deepEqual(
+    {
+      ...(database.db
+        .prepare("SELECT display_name,notes,updated_at FROM households WHERE id='alpha'")
+        .get() as Record<string, unknown>),
+    },
+    { display_name: "Alpha Family", notes: null, updated_at: now },
+  );
+  assert.equal(
+    (
+      database.db
+        .prepare("SELECT count(*) AS count FROM invite_seats WHERE household_id='alpha' AND status='active'")
+        .get() as { count: number }
+    ).count,
+    4,
+  );
+  assert.equal(
+    (database.db.prepare("SELECT name FROM invite_seats WHERE id=3").get() as { name: string | null }).name,
+    null,
+  );
+  database.close();
+});
+
 test("D1 refuses retiring an assigned member and retiring the last member", async () => {
   const database = setup();
   database.db.exec(
