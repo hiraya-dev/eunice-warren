@@ -31,6 +31,17 @@ const seatInput = (overrides: Record<number, Record<string, unknown>> = {}) =>
     invitedName: id < 3 ? (id === 1 ? "Alice Alpha" : "Bob Alpha") : undefined,
     ...overrides[id],
   }));
+const fourSeatInput = (overrides: Record<number, Record<string, unknown>> = {}) => [
+  ...seatInput(overrides),
+  { id: 4, name: "", invitedName: undefined, ...overrides[4] },
+];
+function setupFourSeats() {
+  const database = setup();
+  database.db.exec(
+    `INSERT INTO invite_seats (id,household_id,kind,slot,status,invited_name,name_key,surname_key,name,created_at,updated_at) VALUES (4,'alpha','plus_one',4,'active',NULL,NULL,NULL,NULL,'${now}','${now}');`,
+  );
+  return database;
+}
 
 test("validates invitation name blank, invitation name length, member blank, and seat bounds", async () => {
   const database = setup();
@@ -755,6 +766,49 @@ test("D1 refuses removal with a name, a response, or an assignment", async () =>
     false,
   );
   assigned.close();
+});
+
+test("D1 validates every seat in a multi-seat shrink before writing", async () => {
+  const named = setupFourSeats();
+  named.db.exec("UPDATE invite_seats SET name='Named Guest' WHERE id=3;");
+  const namedResult = await createD1AdminStore(named).saveHousehold(
+    { id: "alpha", updatedAt: now, displayName: "Changed", notes: "changed", seatCount: 2, seats: fourSeatInput() },
+    "host@example.com",
+  );
+  assert.deepEqual(namedResult, {
+    ok: false,
+    message: "Seat 3 has activity. Review or retire this seat first.",
+  });
+  assert.deepEqual(
+    { ...(named.db.prepare("SELECT display_name,notes,updated_at FROM households WHERE id='alpha'").get() as Record<string, unknown>) },
+    { display_name: "Alpha Family", notes: null, updated_at: now },
+  );
+  assert.equal((named.db.prepare("SELECT count(*) AS count FROM invite_seats WHERE household_id='alpha' AND status='active'").get() as { count: number }).count, 4);
+  named.close();
+
+  const active = setupFourSeats();
+  active.db.exec(
+    "INSERT INTO responses (id,household_id,submitted_at,respondent_name,attending,guest_count,email) VALUES (1,'alpha','2026-11-21T01:00:00Z','Alice',1,1,'a@example.com'); INSERT INTO response_seats (response_id,seat_id,kind,name,attending) VALUES (1,3,'plus_one','Guest',1);",
+  );
+  const activeResult = await createD1AdminStore(active).saveHousehold(
+    { id: "alpha", updatedAt: now, displayName: "Alpha", notes: null, seatCount: 2, seats: fourSeatInput() },
+    "host@example.com",
+  );
+  assert.deepEqual(activeResult, {
+    ok: false,
+    message: "Seat 3 has activity. Review or retire this seat first.",
+  });
+  assert.equal((active.db.prepare("SELECT count(*) AS count FROM invite_seats WHERE household_id='alpha' AND status='active'").get() as { count: number }).count, 4);
+  active.close();
+
+  const safe = setupFourSeats();
+  const safeResult = await createD1AdminStore(safe).saveHousehold(
+    { id: "alpha", updatedAt: now, displayName: "Alpha", notes: null, seatCount: 2, seats: fourSeatInput() },
+    "host@example.com",
+  );
+  assert.deepEqual(safeResult, { ok: true });
+  assert.equal((safe.db.prepare("SELECT count(*) AS count FROM invite_seats WHERE household_id='alpha' AND status='active'").get() as { count: number }).count, 2);
+  safe.close();
 });
 
 test("D1 refuses retiring an assigned member and retiring the last member", async () => {
