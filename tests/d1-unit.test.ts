@@ -218,6 +218,25 @@ test("submit action returns a validation error for an attending seat with an emp
   assert.equal(submitted, false);
 });
 
+test("guest submit rejects a slipper size on a seat that is not coming without writing", async () => {
+  const fixture = fakeFixtures.find(({ id }) => id === "santos")!;
+  let submitted = false;
+  const store: RsvpStore = {
+    findInvite: async () => null,
+    findInviteByTicketCode: async () => ({ invite: fixture, householdId: fixture.id, matchedName: fixture.members[0], previous: null }),
+    submit: async () => { submitted = true; },
+  };
+  const token = await signRsvpToken(fixture.ticketCode, Date.now() + 60_000, "secret");
+  await assert.rejects(() => runSubmitAction(store, {
+    token,
+    name: fixture.members[0],
+    attending: false,
+    email: "liza@example.com",
+    seats: fixture.seatList!.map((seat) => ({ seatId: seat.seatId, name: seat.name ?? "", shownName: seat.name, attending: false, slipperSize: "W 7" })),
+  }, "secret"), (error: unknown) => error instanceof GuestActionFailure && error.code === "BAD_REQUEST" && error.message === "Clear the slipper size for a seat that is not coming.");
+  assert.equal(submitted, false);
+});
+
 test("submit action returns the duplicate normalized name validation error", async () => {
   const fixture = fakeFixtures.find(({ id }) => id === "santos")!;
   const store: RsvpStore = {

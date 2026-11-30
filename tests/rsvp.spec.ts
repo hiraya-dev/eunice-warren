@@ -6,7 +6,7 @@ import { expect, test } from "@playwright/test";
 import { fakeFixtures } from "../src/lib/rsvp/store.ts";
 import { reveal } from "./helpers/reveal.ts";
 
-const rsvpContent = JSON.parse(readFileSync("src/content/rsvp/rsvp.json", "utf8")) as { copy: { nameTooLong: string } };
+const rsvpContent = JSON.parse(readFileSync("src/content/rsvp/rsvp.json", "utf8")) as { copy: { nameTooLong: string; seats: string; seatsNone: string; noneComing: string; accept: string; decline: string } };
 
 const garciaLock = join(
   tmpdir(),
@@ -257,8 +257,9 @@ test.describe("RSVP section", () => {
       .getByRole("button", { name: /Find my invite/ })
       .click();
     await expect(rsvp(page).locator("[data-rsvp-count]")).toHaveText(
-      new RegExp(`of ${mateoInvite.seats} seats`),
+      new RegExp(rsvpContent.copy.seats.replace("{count}", "\\d+").replace("{total}", String(mateoInvite.seats))),
     );
+    await expect(rsvp(page).locator("[data-rsvp-seat-list] input[type='checkbox']:checked")).toHaveCount(1);
     await expect(rsvp(page).locator("[data-rsvp-seat-list] .rsvp_seat-row")).toHaveCount(
       mateoInvite.seats,
     );
@@ -266,9 +267,9 @@ test.describe("RSVP section", () => {
       mateoInvite.members.at(-1)!,
     );
     await expect(rsvp(page).locator("[data-rsvp-count]")).toHaveText(
-      `0 of ${mateoInvite.seats} seats`,
+      rsvpContent.copy.seats.replace("{count}", "1").replace("{total}", String(mateoInvite.seats)),
     );
-    await expect(rsvp(page).locator("[data-rsvp-seat-list] input[type='checkbox']:checked")).toHaveCount(0);
+    await expect(rsvp(page).locator("[data-rsvp-seat-list] input[type='checkbox']:checked")).toHaveCount(1);
     await expect(
       rsvp(page).getByRole("button", {
         name: `Add name for seat ${mateoInvite.seats}`,
@@ -280,20 +281,22 @@ test.describe("RSVP section", () => {
     await expect.poll(() => rsvp(page).locator("#rsvp-seat-0").evaluate((element) => document.activeElement === element)).toBe(true);
   });
 
-  test("requires a guest selection before accepting", { tag: ["@single"] }, async ({ page }) => {
+  test("declines by leaving every guest unticked", { tag: ["@single"] }, async ({ page }) => {
     let submitRequests = 0;
     page.on("request", (request) => {
       if (request.method() === "POST" && request.url().includes("/_actions/rsvp.submit")) submitRequests += 1;
     });
     await rsvp(page).locator("[data-rsvp-name]").fill("Mateo Cruz");
     await rsvp(page).getByRole("button", { name: /Find my invite/ }).click();
+    await rsvp(page).locator("#rsvp-seat-0").uncheck();
     await expect(rsvp(page).locator("[data-rsvp-seat-list] input[type='checkbox']:checked")).toHaveCount(0);
-    await expect(rsvp(page).locator("[data-rsvp-count]")).toHaveText(`0 of ${mateoInvite.seats} seats`);
+    await expect(rsvp(page).locator("[data-rsvp-count]")).toHaveText(rsvpContent.copy.seatsNone);
     await rsvp(page).getByRole("button", { name: /Continue/ }).click();
-    await expect(rsvp(page).locator("[data-rsvp-guest-error]")).toBeVisible();
-    await expect(rsvp(page).locator("[data-rsvp-guests]")).toHaveClass(/has-error/);
-    await expect(rsvp(page).locator("[data-rsvp-panel='2']")).toBeVisible();
-    expect(submitRequests).toBe(0);
+    await expect(rsvp(page).locator("[data-rsvp-panel='3']")).toBeVisible();
+    await rsvp(page).locator("#rsvp-email").fill("mateo-decline@example.com");
+    await rsvp(page).getByRole("button", { name: /Send RSVP/ }).click();
+    await expect(rsvp(page).locator("[data-rsvp-panel='sent']")).toBeVisible();
+    expect(submitRequests).toBe(1);
   });
 
   test("restores a dedicated returning guest without exposing private details", async ({ page }, testInfo) => {
@@ -335,7 +338,7 @@ test.describe("RSVP section", () => {
     await rsvp(page)
       .getByRole("button", { name: /Find my invite/ })
       .click();
-    await rsvp(page).locator("#rsvp-seat-0").check();
+    await expect(rsvp(page).locator("#rsvp-seat-0")).toBeChecked();
     await rsvp(page)
       .getByRole("button", { name: /Continue/ })
       .click();
@@ -350,17 +353,16 @@ test.describe("RSVP section", () => {
       .getByRole("button", { name: /Send RSVP/ })
       .click();
     await expect(rsvp(page).locator("[data-rsvp-email-error]")).toBeVisible();
-    await rsvp(page).locator("#rsvp-email").fill("qa@example.com");
-    await rsvp(page)
-      .getByRole("button", { name: /Send RSVP/ })
-      .click();
-    await expect(rsvp(page).locator("[data-rsvp-email-error]")).toBeHidden();
-    await expect(rsvp(page).locator(".rsvp_slipper-error")).toBeVisible();
     await rsvp(page).locator("#rsvp-email").fill("not-an-email");
     await rsvp(page)
       .getByRole("button", { name: /Send RSVP/ })
       .click();
     await expect(rsvp(page).locator("[data-rsvp-email-error]")).toBeVisible();
+    await rsvp(page).locator("#rsvp-email").fill("qa@example.com");
+    await rsvp(page)
+      .getByRole("button", { name: /Send RSVP/ })
+      .click();
+    await expect(rsvp(page).locator("[data-rsvp-email-error]")).toBeHidden();
   });
 
   test("accepts and can edit a received RSVP", { tag: ["@smoke"] }, async ({ page }) => {
@@ -391,7 +393,7 @@ test.describe("RSVP section", () => {
     await expect(rsvp(page).locator("[data-rsvp-sent-steps]")).toBeVisible();
     await rsvp(page).locator("[data-rsvp-edit]").click();
     await expect(rsvp(page).locator("[data-rsvp-panel='2']")).toBeVisible();
-    await expect(rsvp(page).locator("[data-rsvp-count]")).toHaveText(`${santosInvite.members.length} of ${santosInvite.seats} seats`);
+    await expect(rsvp(page).locator("[data-rsvp-count]")).toHaveText(rsvpContent.copy.seats.replace("{count}", String(santosInvite.members.length)).replace("{total}", String(santosInvite.seats)));
     await expect(rsvp(page).locator(".rsvp_title")).toBeVisible();
     await expect(rsvp(page).locator(".rsvp_intro")).toBeVisible();
   });
@@ -420,8 +422,8 @@ test.describe("RSVP section", () => {
     await rsvp(page)
       .getByRole("button", { name: /Find my invite/ })
       .click();
-    await rsvp(page).locator("input[value='no']").check();
-    await expect(rsvp(page).locator("[data-rsvp-guests]")).toBeHidden();
+    await rsvp(page).getByRole("button", { name: rsvpContent.copy.noneComing }).click();
+    await expect(rsvp(page).locator("[data-rsvp-count]")).toHaveText(rsvpContent.copy.seatsNone);
     await rsvp(page)
       .getByRole("button", { name: /Continue/ })
       .click();
@@ -432,7 +434,7 @@ test.describe("RSVP section", () => {
     await rsvp(page)
       .getByRole("button", { name: /Send RSVP/ })
       .click();
-    await expect(rsvp(page).locator("[data-rsvp-attending-summary]")).toHaveText(/declines/);
+    await expect(rsvp(page).locator("[data-rsvp-attending-summary]")).toHaveText(rsvpContent.copy.decline);
     await expect(rsvp(page).locator(".rsvp_title")).toBeVisible();
     await expect(rsvp(page).locator(".rsvp_title")).not.toHaveText(initialTitle!);
     await expect(page.locator("#rsvp-ticket-modal")).toBeHidden();

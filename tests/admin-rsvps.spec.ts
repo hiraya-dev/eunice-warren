@@ -554,7 +554,11 @@ test.describe("admin RSVPs", () => {
       await firstName.fill(`  Renamed   ${prefix}  `);
       await expect(page.locator("[data-admin-was]")).toBeVisible();
       await page.locator('input[name="seat_attending_1"]').check();
-      await page.locator('select[name="slipper_size_1"]').selectOption("");
+      await page.locator('select[name="slipper_size_1"]').evaluate((element) => {
+        const select = element as HTMLSelectElement;
+        select.add(new Option("Invalid size", "XL"));
+      });
+      await page.locator('select[name="slipper_size_1"]').selectOption("XL");
       const postedToken = await page.locator('input[name="updated_at"]').inputValue();
       await page.getByRole("button", { name: "Save reply" }).click();
       await expect(page.locator(".admin-drawer_error").filter({ hasText: "Pick a slipper size" })).toBeVisible();
@@ -570,7 +574,11 @@ test.describe("admin RSVPs", () => {
     await page.goto("/admin/rsvps?household=hh-ramos&edit=1");
     await page.locator('input[name="attending"][value="yes"]').check();
     await page.locator('input[name="seat_attending_1"]').check();
-    await page.locator('select[name="slipper_size_1"]').selectOption("");
+    await page.locator('select[name="slipper_size_1"]').evaluate((element) => {
+      const select = element as HTMLSelectElement;
+      select.add(new Option("Invalid size", "XL"));
+    });
+    await page.locator('select[name="slipper_size_1"]').selectOption("XL");
     await page.getByRole("button", { name: "Save reply" }).click();
     await expect(page.locator(".admin-drawer_error").filter({ hasText: "Pick a slipper size" })).toBeVisible();
     await expect(page.locator("[data-admin-drawer-settled]")).toHaveCount(1);

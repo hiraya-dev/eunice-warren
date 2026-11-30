@@ -190,7 +190,7 @@ test("validates seat checklist rules", () => {
   );
   assert.equal(
     validateSubmission({ attending: true, seats: [{ ...seats()[0], slipperSize: undefined }, seats()[1]], invite }),
-    false,
+    true,
   );
   assert.equal(
     validateSubmission({ attending: true, seats: [seats()[0], { ...seats()[1], slipperSize: "W 7" }], invite }),
@@ -227,10 +227,10 @@ test("submission problems refuse a missing answer", () => {
   assert.deepEqual(hostProblems({ attending: null, seats: hostValidationBase, invite: hostValidationInvite }), ["Choose Yes or No."]);
 });
 test("submission problems refuse Yes with no attending seats", () => {
-  assert(hostProblems({ attending: true, seats: hostValidationBase.map((seat) => ({ ...seat, attending: false })), invite: hostValidationInvite }).includes("Tick at least one guest, or choose No."));
+  assert(hostProblems({ attending: true, seats: hostValidationBase.map((seat) => ({ ...seat, attending: false })), invite: hostValidationInvite }).includes("Tick at least one guest."));
 });
-test("submission problems refuse a ticked seat without a slipper size", () => {
-  assert(hostProblems({ attending: true, seats: hostValidationBase.map((seat) => ({ ...seat, slipperSize: seat.attending ? undefined : undefined })), invite: hostValidationInvite }).includes("Pick a slipper size for Ada."));
+test("submission problems accept a ticked seat without a slipper size", () => {
+  assert(!hostProblems({ attending: true, seats: hostValidationBase.map((seat) => ({ ...seat, slipperSize: undefined })), invite: hostValidationInvite }).some((message) => message.includes("slipper size")));
 });
 test("submission problems refuse a ticked seat without a name", () => {
   assert(hostProblems({ attending: true, seats: hostValidationBase.map((seat) => ({ ...seat, name: seat.seatId === 1 ? "" : seat.name, slipperSize: undefined })), invite: hostValidationInvite, requireMemberNames: true }).includes("Add a name to tick this seat."));

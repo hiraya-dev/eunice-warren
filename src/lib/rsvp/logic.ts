@@ -241,7 +241,7 @@ export function validateSubmissionProblems(input: {
       const previousName = attendingNames.get(normalizedName);
       if (previousName) problems.push({ seatId: seatIds[index], field: "name", message: `${seat.name} is on two seats. Change one of them.` });
       attendingNames.set(normalizedName, seat.name);
-      if (!seat.slipperSize || !SLIPPER_SIZES.includes(seat.slipperSize as (typeof SLIPPER_SIZES)[number])) {
+      if (seat.slipperSize && !SLIPPER_SIZES.includes(seat.slipperSize as (typeof SLIPPER_SIZES)[number])) {
         problems.push({ seatId: seatIds[index], field: "slipperSize", message: `Pick a slipper size for ${seat.name.trim().split(/\s+/)[0]}.` });
       }
       attendingCount += 1;
@@ -249,7 +249,7 @@ export function validateSubmissionProblems(input: {
       if (seat.slipperSize) problems.push({ seatId: seatIds[index], field: "slipperSize", message: "Clear the slipper size for a seat that is not coming." });
     }
   }
-  if (input.attending && attendingCount === 0) problems.push({ field: "seats", message: "Tick at least one guest, or choose No." });
+  if (input.attending && attendingCount === 0) problems.push({ field: "seats", message: "Tick at least one guest." });
   if (input.note && input.note.length > 1000) problems.push({ field: "note", message: "Keep the note under 1,000 characters." });
   return problems;
 }
