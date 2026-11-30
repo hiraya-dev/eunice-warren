@@ -706,7 +706,7 @@ const {
           .querySelector<HTMLFormElement>("[data-rsvp-attending]")!
           .addEventListener("submit", (event) => {
             event.preventDefault();
-            if (editingSeat >= 0) {
+            if (attending && editingSeat >= 0) {
               const index = editingSeat;
               const input = root.querySelector<HTMLInputElement>(`#rsvp-seat-name-${index}`);
               const message = input?.closest(".rsvp_seat-edit")?.querySelector<HTMLElement>(".rsvp_error");
