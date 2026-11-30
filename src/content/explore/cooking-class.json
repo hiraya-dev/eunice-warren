@@ -3,8 +3,8 @@
   "title": "Rent a yacht",
   "tag": "SAIL",
   "body": "Gather your group for a sunset cruise around the island. Book ahead.",
-  "image": "../../assets/images/explore/cooking-class.jpg",
-  "alt": "Hands rolling turon beside a pot of adobo at a cooking class",
+  "image": "../../assets/images/explore/yacht.jpg",
+  "alt": "A group dressed in white waving from the deck of a yacht at sea",
   "sticker": "fish",
   "tilt": 3,
   "offset": "space-5"
