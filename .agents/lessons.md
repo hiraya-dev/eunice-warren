@@ -469,11 +469,11 @@ Maintenance rules (`--check` enforces the mechanical ones):
 
 ### L-079 — A new early return in a form step must respect every answer
 - **Date:** 2026-11-30
-- **Trigger:** #186 CHANGES_REQUIRED (the step 2 Continue handler committed an open seat edit box before checking the answer; with "No" chosen and a blank plus-one box open, Continue returned with its message hidden, and the guest could not decline)
+- **Trigger:** #186 CHANGES_REQUIRED (the step 2 Continue handler committed an open seat edit box before checking the answer; with "No" chosen and a blank plus-one box open, Continue returned with its message hidden, and the guest could not decline); #191 CHANGES_REQUIRED (with the radios gone, `attending` was derived from the ticks before the same handler committed an open plus-one edit that ticks the seat, so a named plus-one went out as a decline)
 - **Symptom:** a fix for one path (a typed name lost on Continue) blocked another path (declining) with no visible error.
 - **Root cause:** the new block ran ahead of the existing `attending` checks and read state (`editingSeat`) that the hidden guest list still held.
-- **Rule:** when adding a check or early return to an RSVP step handler, walk it once for each answer (Yes and No) and for state left behind by a hidden part of the form, and give each early return a visible message in the shown panel.
-- **Check:** a spec covers the new block with "No" chosen as well as "Yes".
+- **Rule:** when adding a check or early return to an RSVP step handler, walk it once for each answer (Yes and No) and for state left behind by a hidden part of the form, and give each early return a visible message in the shown panel. Derive any value from the ticks (`attending`) after every step in the handler that can change a tick, never before.
+- **Check:** a spec covers the new block with "No" (nothing ticked) as well as "Yes", and one names a plus-one through an open edit box with nothing else ticked, presses Continue, and expects the accept path.
 - **Guard:** none
 - **Paths:** `src/components/sections/Rsvp.astro`, `tests/rsvp*.spec.ts`
 
