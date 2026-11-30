@@ -529,6 +529,16 @@ Maintenance rules (`--check` enforces the mechanical ones):
 - **Guard:** none
 - **Paths:** `src/lib/admin/**`, `src/components/admin/**`, `src/pages/admin/**`
 
+### L-078 — A pre-check before a batch checks the rows the batch will write
+- **Date:** 2026-11-30
+- **Trigger:** #184 CHANGES_REQUIRED (the seat-shrink pre-check read each removed seat's stored name, but the same save's UPDATE named the seat before the conditional DELETE, so the DELETE matched nothing and the save returned ok)
+- **Symptom:** a validation guard in front of a D1 `batch` passed, a conditional write in the batch matched zero rows, and the save still reported success.
+- **Root cause:** the guard checked the stored row, while earlier statements in the same batch change the very columns the conditional write filters on.
+- **Rule:** when a guard protects a conditional `UPDATE` or `DELETE` in a batch, check the state that row will have when that statement runs: the stored value and every input that an earlier statement in the batch writes to it. Brief one test per input path (stored value, same-save input) for each condition the write filters on.
+- **Check:** for each `WHERE ... IS NULL` / `NOT EXISTS` condition on a batched conditional write, a test sets that column through the same save's input and expects the validation error with rows unchanged (`tests/admin-guests-write.test.ts` "D1 rejects a draft name on a seat removed by a multi-seat shrink").
+- **Guard:** none
+- **Paths:** `src/lib/admin/**`, `src/lib/rsvp/**`
+
 ## CI scripts
 
 ### L-019 — Build a parser's test fixtures from the real output

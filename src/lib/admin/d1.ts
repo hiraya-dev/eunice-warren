@@ -823,21 +823,25 @@ export function createD1AdminStore(database: D1Database): AdminStore {
     }
     const target = input.seatCount;
     if (target < activeAfterRetire.length) {
-      const trailing = activeAfterRetire.at(-1)!;
-      if (trailing.name)
-        return validationError(
-          `Seat ${trailing.slot} has activity. Review or retire this seat first.`,
+      for (const seat of activeAfterRetire.slice(target)) {
+        const inputSeat = input.seats.find(
+          (candidate) => candidate.id === seat.id && !candidate.retire,
         );
-      const activity = await database
-        .prepare(
-          `SELECT EXISTS (SELECT 1 FROM response_seats WHERE seat_id=?) OR EXISTS (SELECT 1 FROM seat_assignments WHERE seat_id=?) AS active`,
-        )
-        .bind(trailing.id, trailing.id)
-        .first<{ active: number }>();
-      if (activity?.active)
-        return validationError(
-          `Seat ${trailing.slot} has activity. Review or retire this seat first.`,
-        );
+        if (seat.name || inputSeat?.name.trim())
+          return validationError(
+            `Seat ${seat.slot} has activity. Review or retire this seat first.`,
+          );
+        const activity = await database
+          .prepare(
+            `SELECT EXISTS (SELECT 1 FROM response_seats WHERE seat_id=?) OR EXISTS (SELECT 1 FROM seat_assignments WHERE seat_id=?) AS active`,
+          )
+          .bind(seat.id, seat.id)
+          .first<{ active: number }>();
+        if (activity?.active)
+          return validationError(
+            `Seat ${seat.slot} has activity. Review or retire this seat first.`,
+          );
+      }
     }
     const now = new Date().toISOString();
     const token = input.updatedAt ?? "";
