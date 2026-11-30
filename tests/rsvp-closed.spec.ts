@@ -4,6 +4,7 @@ import { reveal } from "./helpers/reveal.ts";
 
 const MESSAGE_US_HREF = readFileSync("src/consts.ts", "utf8").match(/MESSAGE_US_HREF = "([^"]+)"/)![1];
 const copy = JSON.parse(readFileSync("src/content/rsvp/rsvp.json", "utf8")) as { copy: { intro: string } };
+const openIntro = copy.copy.intro.split("{deadline}")[0].trim();
 const rsvp = (page: import("@playwright/test").Page) => page.locator("#rsvp");
 const actionError = (code: string, status: number) => ({ status, contentType: "application/json", body: JSON.stringify({ type: "AstroActionError", code, status, message: code }) });
 
@@ -19,7 +20,9 @@ test.describe("RSVP closed state", () => {
     await openPage(page, "2026-12-15T00:00:00+08:00");
     await expect(rsvp(page).locator("[data-rsvp-closed]")).toBeVisible();
     await expect(rsvp(page).locator("[data-rsvp-find]")).toBeHidden();
-    await expect(rsvp(page).locator("[data-rsvp-intro]")).not.toHaveText(copy.copy.intro);
+    await expect(rsvp(page).locator("[data-rsvp-intro]")).not.toContainText(openIntro);
+    await expect(rsvp(page).locator("[data-rsvp-steps]")).toBeHidden();
+    await expect(rsvp(page).locator("[data-rsvp-panel='2']")).toBeHidden();
     await expect(rsvp(page).locator("[data-rsvp-closed] a")).toHaveAttribute("href", MESSAGE_US_HREF);
   });
 
@@ -27,6 +30,7 @@ test.describe("RSVP closed state", () => {
     await openPage(page, "2026-12-14T23:00:00+08:00");
     await expect(rsvp(page).locator("[data-rsvp-find]")).toBeVisible();
     await expect(rsvp(page).locator("[data-rsvp-closed]")).toBeHidden();
+    await expect(rsvp(page).locator("[data-rsvp-intro]")).toContainText(openIntro);
   });
 
   test("switches to the closed card when find returns GONE", async ({ page }) => {
