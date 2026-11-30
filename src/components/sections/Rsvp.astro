@@ -683,7 +683,7 @@ const {
                 const saved = savedBySeat.get(seat.seatId);
                 return saved
                   ? { seatId: seat.seatId, original: seat.invitedName, shownName: saved.shownName ?? seat.name, name: saved.name, attending: previous?.attending ? saved.attending : false, slipperSize: saved.slipperSize }
-                  : { seatId: seat.seatId, original: seat.invitedName, shownName: seat.name, name: seat.name ?? "", attending: previous === null && normalizeGuestName(seat.name ?? "") === normalizeGuestName(matchedName) };
+                  : { seatId: seat.seatId, original: seat.invitedName, shownName: seat.name, name: seat.name ?? "", attending: previous === null && normalizeGuestName(seat.invitedName ?? "") === normalizeGuestName(matchedName) };
               });
               attending = seats.some((seat) => seat.attending);
               root.querySelector("[data-rsvp-first-name]")!.textContent =
@@ -722,7 +722,6 @@ const {
           .querySelector<HTMLFormElement>("[data-rsvp-attending]")!
           .addEventListener("submit", (event) => {
             event.preventDefault();
-            attending = seats.some((seat) => seat.attending);
             if (editingSeat >= 0) {
               const index = editingSeat;
               const input = root.querySelector<HTMLInputElement>(`#rsvp-seat-name-${index}`);
@@ -739,6 +738,7 @@ const {
               editingSeat = -1;
               renderSeats(index, "action");
             }
+            attending = seats.some((seat) => seat.attending);
             const blankAttending = attending && seats.find((seat) => seat.attending && !seat.name.trim());
             if (blankAttending) {
               const error = root.querySelector<HTMLElement>("[data-rsvp-guest-error]")!;

@@ -57,6 +57,15 @@ export const fakeFixtures: FakeInvite[] = [
   makeInvite("teachaburanatapaporn", "Teachaburanatapaporn_Test", "Teachaburanatapaporn Family", "TEACH1", ["Lea Teachaburanatapaporn"], 12),
   makeInvite("long-display", "Longdisplay_Test", "Verylongteachaburanatapaporn Family!!!!!", "LONG40", ["Nia Longsample"], 1),
   makeInvite("seat-change-test", "Fixture_Conflict", "Fixture Family", "SEATCH", ["Seat Change Test", "Pia Fixture"], 3),
+  {
+    id: "renamed-seat-test",
+    label: "Renamed_Seat_Test",
+    householdName: "Renamed Seat Family",
+    ticketCode: "RENAM1",
+    seatList: [{ seatId: 1, kind: "member", invitedName: "Invited Guest", name: "Host Renamed Guest" }],
+    members: ["Invited Guest"],
+    seats: 1,
+  },
 ];
 const pause = (duration = 2) => new Promise<void>((resolve) => setTimeout(resolve, duration));
 const previousByInvite = new Map<string, PreviousRsvp>();

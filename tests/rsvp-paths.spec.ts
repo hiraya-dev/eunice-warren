@@ -6,7 +6,9 @@ import { join } from "node:path";
 import { fakeFixtures } from "../src/lib/rsvp/store";
 import { reveal } from "./helpers/reveal";
 
-const rsvpCopy = JSON.parse(readFileSync("src/content/rsvp/rsvp.json", "utf8")) as { copy: { seats: string; decline: string; noneComing: string } };
+const RSVP_DEADLINE_LABEL = /RSVP_DEADLINE_LABEL = "([^"]+)"/.exec(readFileSync("src/consts.ts", "utf8"))![1];
+
+const rsvpCopy = JSON.parse(readFileSync("src/content/rsvp/rsvp.json", "utf8")) as { copy: { seats: string; decline: string; noneComing: string; openSeat: string; guestHelp: string; addNameForSeat: string; accept: string } };
 
 const rsvp = (page: import("@playwright/test").Page) =>
   page.locator("#rsvp");
@@ -15,6 +17,7 @@ const visiblePanels = (page: import("@playwright/test").Page) =>
 const santos = fakeFixtures.find((invite) => invite.id === "santos")!;
 const cruz = fakeFixtures.find((invite) => invite.id === "cruz")!;
 const lim = fakeFixtures.find((invite) => invite.id === "lim")!;
+const renamedSeat = fakeFixtures.find((invite) => invite.id === "renamed-seat-test")!;
 const limLock = join(tmpdir(), `eunice-warren-lim-${createHash("sha1").update(process.cwd()).digest("hex").slice(0, 12)}`);
 const withLimLock = async (run: () => Promise<void>) => {
   for (;;) {
@@ -130,6 +133,61 @@ test.describe("RSVP paths", () => {
     await section.locator("#rsvp-email").fill("liza-size@example.com");
     await section.getByRole("button", { name: "Send RSVP" }).click();
     await expect(section.locator("[data-rsvp-panel='sent']")).toBeVisible();
+  });
+
+  test("pre-ticks a matched seat when the host display name differs", { tag: ["@single"] }, async ({ page }) => {
+    const section = rsvp(page);
+    await findInvite(page, renamedSeat.members[0], renamedSeat);
+    await expect(section.locator("#rsvp-seat-0")).toBeChecked();
+  });
+
+  test("clears slipper sizes after declining and re-ticking a seat", { tag: ["@single"] }, async ({ page }) => {
+    const section = rsvp(page);
+    await findInvite(page, santos.members[0], santos);
+    await section.locator("#rsvp-seat-0").check();
+    await section.getByRole("button", { name: "Continue" }).click();
+    const slipper = section.locator("[data-rsvp-slipper-list] select").first();
+    await slipper.selectOption("W 7");
+    await section.locator("[data-rsvp-details-back]").click();
+    await section.getByRole("button", { name: rsvpCopy.copy.noneComing }).click();
+    await section.locator("#rsvp-seat-0").check();
+    await section.getByRole("button", { name: "Continue" }).click();
+    await expect(section.locator("[data-rsvp-slipper-list] select").first()).toHaveValue("");
+  });
+
+  test("has no attending radios in the guest RSVP section", { tag: ["@single"] }, async ({ page }) => {
+    const section = rsvp(page);
+    await findInvite(page, santos.members[0], santos);
+    await expect(section.locator("[data-rsvp-panel='2'] input[name='attending']")).toHaveCount(0);
+  });
+
+  test("uses source copy for the unnamed plus-one row", { tag: ["@single"] }, async ({ page }) => {
+    const section = rsvp(page);
+    await findInvite(page, santos.members[0], santos);
+    await expect(section.locator("[data-rsvp-seat-list] .rsvp_seat-row").nth(1)).toContainText(rsvpCopy.copy.openSeat);
+  });
+
+  test("fills the guest helper deadline from source copy", { tag: ["@single"] }, async ({ page }) => {
+    const section = rsvp(page);
+    await findInvite(page, santos.members[0], santos);
+    await expect(section.locator("[data-rsvp-guest-help]")).toHaveText(rsvpCopy.copy.guestHelp.replace("{deadline}", RSVP_DEADLINE_LABEL));
+  });
+
+  test("accepts a named plus-one when Continue commits the open edit", { tag: ["@single"] }, async ({ page }) => {
+    const section = rsvp(page);
+    await findInvite(page, santos.members[0], santos);
+    await section.getByRole("button", { name: rsvpCopy.copy.noneComing }).click();
+    await expect(section.locator("[data-rsvp-seat-toggle]:checked")).toHaveCount(0);
+    await section.getByRole("button", { name: rsvpCopy.copy.addNameForSeat.replace("{number}", "2") }).click();
+    await section.locator("[aria-label='Name for seat 2']").fill("Fictional Companion");
+    await section.getByRole("button", { name: "Continue" }).click();
+    await expect(section.locator("[data-rsvp-panel='3']")).toBeVisible();
+    await expect(section.locator("[data-rsvp-after-party]")).toBeVisible();
+    await section.locator("#rsvp-email").fill("plus-one@example.com");
+    await section.getByRole("button", { name: "Send RSVP" }).click();
+    await expect(section.locator("[data-rsvp-panel='sent']")).toBeVisible();
+    await expect(section.locator("[data-rsvp-attending-summary]")).toContainText(rsvpCopy.copy.accept);
+    await expect(page.locator("#rsvp-ticket-modal")).toBeVisible();
   });
 
   test("renames a member via Edit before submitting", async ({ page }) => {
