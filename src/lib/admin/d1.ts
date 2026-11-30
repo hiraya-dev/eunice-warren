@@ -24,7 +24,7 @@ import type {
 } from "./store";
 import { SLIPPER_SIZES } from "../rsvp/slippers.ts";
 import { songKey } from "./presentation.ts";
-import { normalizeGuestName } from "../rsvp/store.ts";
+import { guestNameKey, guestSurnameKey } from "../rsvp/store.ts";
 import { MAX_SEATS } from "../rsvp/limits.ts";
 import { duplicateNameKey } from "./names.ts";
 
@@ -898,7 +898,7 @@ export function createD1AdminStore(database: D1Database): AdminStore {
           : clean || null;
       const nameChanged = nextName !== currentSeat.name;
       if (nameChanged && invitedChanged) {
-        const key = normalizeGuestName(invited!);
+        const key = guestNameKey(invited!);
         statements.push(
           database
             .prepare(
@@ -908,7 +908,7 @@ export function createD1AdminStore(database: D1Database): AdminStore {
               nextName,
               invited,
               key,
-              key.split(" ").at(-1) || null,
+              guestSurnameKey(invited!),
               actor,
               now,
               now,
@@ -926,7 +926,7 @@ export function createD1AdminStore(database: D1Database): AdminStore {
             .bind(nextName, actor, now, now, actor, seat.id, input.id),
         );
       } else if (invitedChanged) {
-        const key = normalizeGuestName(invited!);
+        const key = guestNameKey(invited!);
         statements.push(
           database
             .prepare(
@@ -935,7 +935,7 @@ export function createD1AdminStore(database: D1Database): AdminStore {
             .bind(
               invited,
               key,
-              key.split(" ").at(-1) || null,
+              guestSurnameKey(invited!),
               now,
               actor,
               seat.id,
@@ -974,7 +974,7 @@ export function createD1AdminStore(database: D1Database): AdminStore {
       const pending = pendingPlusOnes[count - activeAfterRetire.length];
       const name = pending?.name.trim() || null;
       const kind = pending?.kind ?? "plus_one";
-      const key = kind === "member" && name ? normalizeGuestName(name) : null;
+      const key = kind === "member" && name ? guestNameKey(name) : null;
       statements.push(
         database
           .prepare(
@@ -986,7 +986,7 @@ export function createD1AdminStore(database: D1Database): AdminStore {
             slot,
             kind === "member" ? name : null,
             key,
-            key ? key.split(" ").at(-1) : null,
+            name ? guestSurnameKey(name) : null,
             name,
             name ? "host" : null,
             name ? actor : null,
@@ -1107,7 +1107,7 @@ export function createD1AdminStore(database: D1Database): AdminStore {
     ];
     for (let index = 0; index < seatCount; index += 1) {
       const clean = names[index] ?? null;
-      const key = clean ? normalizeGuestName(clean) : null;
+      const key = clean ? guestNameKey(clean) : null;
       statements.push(
         database
           .prepare(
@@ -1119,7 +1119,7 @@ export function createD1AdminStore(database: D1Database): AdminStore {
             index + 1,
             clean,
             key,
-            key ? key.split(" ").at(-1) : null,
+            clean ? guestSurnameKey(clean) : null,
             clean,
             now,
             now,

@@ -77,6 +77,16 @@ test("D1 lookup returns only the public invite shape and restores previous value
   database.close();
 });
 
+test("D1 lookup matches a variant when the stored key is from the old normalizer", async () => {
+  const database = setup();
+  database.db.prepare("UPDATE invite_seats SET invited_name=?, name=?, name_key=?, surname_key=? WHERE id=1").run(
+    "Ma. Teresa Dela Cruz", "Ma. Teresa Dela Cruz", "ma. teresa dela cruz", "cruz",
+  );
+  const result = await createD1RsvpStore(database).findInvite("Maria Teresa De La Cruz", { includePrevious: false });
+  assert.equal(result && "matchedName" in result ? result.matchedName : null, "Ma. Teresa Dela Cruz");
+  database.close();
+});
+
 test("D1 submit carries forward a prior note only when the new note is blank", async () => {
   const database = setup();
   database.db.exec("INSERT INTO responses (household_id,submitted_at,respondent_name,attending,guest_count,email,note) VALUES ('toledo','2026-11-20T00:00:00.000Z','Luna Toledo',1,1,'old@example.com','private note')");

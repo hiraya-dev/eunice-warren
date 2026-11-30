@@ -11,6 +11,40 @@ export type InviteLookup = { invite: Invite; householdId: string; matchedName: s
 export interface RsvpStore { findInvite(name: string, options?: { includePrevious?: boolean }): Promise<InviteLookup>; findInviteByTicketCode?(ticketCode: string, name: string): Promise<InviteLookup>; submit(submission: RsvpSubmission): Promise<void> }
 
 export const normalizeGuestName = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\u0009\u00a0\s]+/g, " ").trim().toLocaleLowerCase();
+const NAME_SUFFIXES = new Set(["jr", "sr", "ii", "iii", "iv"]);
+export const guestNameKey = (value: string) => {
+  const normalized = normalizeGuestName(value)
+    .replace(/[.]/g, "")
+    .replace(/[-]/g, " ")
+    .replace(/[\u0027\u2018\u2019\u0060\u02BC]/g, "")
+    .replace(/[\u0009\u00a0\s]+/g, " ")
+    .trim();
+  const tokens = normalized.split(" ").map((token) => token === "ma" ? "maria" : token);
+  for (let index = 0; index < tokens.length - 1; index += 1) {
+    if ((tokens[index] === "de" && ["la", "los", "las"].includes(tokens[index + 1]))) {
+      tokens.splice(index, 2, tokens[index] + tokens[index + 1]);
+    }
+  }
+  return tokens.join(" ");
+};
+export const guestNameBaseKey = (value: string) => {
+  const key = guestNameKey(value);
+  const tokens = key.split(" ");
+  return NAME_SUFFIXES.has(tokens.at(-1) ?? "") ? tokens.slice(0, -1).join(" ") : key;
+};
+export const guestNameSuffix = (value: string) => {
+  const suffix = guestNameKey(value).split(" ").at(-1) ?? "";
+  return NAME_SUFFIXES.has(suffix) ? suffix : null;
+};
+export const guestNameSuffixesCompatible = (left: string, right: string) => {
+  const leftSuffix = guestNameSuffix(left);
+  const rightSuffix = guestNameSuffix(right);
+  return !leftSuffix || !rightSuffix || leftSuffix === rightSuffix;
+};
+export const guestNameVariantMatches = (left: string, right: string) =>
+  guestNameKey(left) === guestNameKey(right) ||
+  (guestNameBaseKey(left) === guestNameBaseKey(right) && guestNameSuffixesCompatible(left, right));
+export const guestSurnameKey = (value: string) => guestNameBaseKey(value).split(" ").at(-1) ?? "";
 const makeInvite = (id: string, label: string, displayName: string, ticketCode: string, names: string[], total: number): FakeInvite => ({ id, label, householdName: displayName, ticketCode, seatList: [...names.map((name, index) => ({ seatId: index + 1, kind: "member" as const, invitedName: name, name })), ...Array.from({ length: total - names.length }, (_, index) => ({ seatId: names.length + index + 1, kind: "plus_one" as const, invitedName: null, name: null }))], members: names, seats: total });
 
 export const fakeFixtures: FakeInvite[] = [

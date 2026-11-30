@@ -1,5 +1,5 @@
 import type { Invite, RsvpSeat } from "./store.ts";
-import { normalizeGuestName } from "./store.ts";
+import { guestNameKey, guestNameBaseKey, guestNameSuffixesCompatible, guestSurnameKey, normalizeGuestName } from "./store.ts";
 import { SLIPPER_SIZES } from "./slippers.ts";
 import { MAX_SEATS } from "./limits.ts";
 
@@ -41,7 +41,7 @@ export function findNearGuestName(
   duplicateIds: string[] = [],
   duplicateNames: string[] = [],
 ) {
-  const wanted = normalizeGuestName(query).split(" ");
+  const wanted = guestNameBaseKey(query).split(" ");
   if (wanted.length < 2) return null;
   const duplicateIdSet = new Set(duplicateIds);
   const duplicateNameSet = new Set(duplicateNames);
@@ -49,17 +49,18 @@ export function findNearGuestName(
   for (const invite of invites) {
     if (invite.id && duplicateIdSet.has(invite.id)) continue;
     for (const member of invite.members) {
-      const normalized = normalizeGuestName(member);
-      if (duplicateNameSet.has(normalized)) continue;
+      const normalized = guestNameBaseKey(member);
+      if (duplicateNameSet.has(guestNameKey(member))) continue;
+      if (!guestNameSuffixesCompatible(query, member)) continue;
       const tokens = normalized.split(" ");
-      if (wanted.at(-1) !== tokens.at(-1) || wanted.length > tokens.length) continue;
+      if (wanted.at(-1) !== guestSurnameKey(member) || wanted.length > tokens.length) continue;
       const firstMatches = wanted[0] === tokens[0] ||
         (tokens[0].length >= 5 && damerauLevenshteinDistance(wanted[0], tokens[0]) === 1);
       if (!firstMatches) continue;
       const middleCount = tokens.length - 2;
       if (wanted.length > 2 &&
         wanted.slice(1, -1).join(" ") !== tokens.slice(1, 1 + middleCount).join(" ")) continue;
-      matches.set(normalized, member);
+      matches.set(guestNameKey(member), member);
     }
   }
   return matches.size === 1 ? matches.values().next().value ?? null : null;
