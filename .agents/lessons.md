@@ -285,6 +285,16 @@ Maintenance rules (`--check` enforces the mechanical ones):
 - **Guard:** none
 - **Paths:** `src/components/**`, `src/layouts/**`, `tests/**`
 
+### L-079 — A terminal state blocks the step function, not just its first caller
+- **Date:** 2026-11-30
+- **Trigger:** PR #188, CHANGES_REQUIRED (the RSVP closed state guarded `restoreIntro()`, but both Edit callers went on to `setStep("2")` and re-showed the form under the closed card)
+- **Symptom:** after the deadline, opening an edit showed the closed card and the editable form together.
+- **Root cause:** the guard sat in a helper that callers chain with other state changes, so each caller's next call undid it.
+- **Rule:** when a component gains a terminal state (closed, expired, locked), put the early return in the function that changes the visible step or panel (`setStep`), and list every caller of that function in the brief. Test the state reached mid-session (load before, move the clock or fire the event after), not only on load.
+- **Check:** deleting the terminal-state guard fails a spec that enters the state mid-session and then triggers each caller (`tests/rsvp-closed.spec.ts` "stays closed when an edit is opened after the deadline passes").
+- **Guard:** none
+- **Paths:** `src/components/**`, `tests/**`
+
 ## Content and layout
 
 ### L-031 — More items in a row means smaller photos; show the size before building
