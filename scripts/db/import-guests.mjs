@@ -31,7 +31,19 @@ export function normalizeImportName(value) {
 }
 
 const normalizedForSlug = (value) => normalizeImportName(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-const guestKey = (value) => normalizeImportName(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+export const guestKey = (value) => {
+  const tokens = normalizeImportName(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/[.]/g, "").replace(/[-]/g, " ").replace(/[\u0027\u2018\u2019\u0060\u02BC]/g, "")
+    .replace(/[\t\u00a0\s]+/g, " ").trim().split(" ").map((token) => token === "ma" ? "maria" : token);
+  for (let index = 0; index < tokens.length - 1; index += 1)
+    if (tokens[index] === "de" && ["la", "los", "las"].includes(tokens[index + 1])) tokens.splice(index, 2, tokens[index] + tokens[index + 1]);
+  return tokens.join(" ");
+};
+export const guestSurname = (value) => {
+  const tokens = guestKey(value).split(" ");
+  if (["jr", "sr", "ii", "iii", "iv"].includes(tokens.at(-1))) tokens.pop();
+  return tokens.at(-1) ?? null;
+};
 const slugify = (value) => normalizedForSlug(value).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 export const placeholderPattern = /^(\d+)\s+guest(?:s|\(s\))?$|^\+(\d+)$|^plus\s+one$/i;
 const singleSurnameParticles = new Set(["de", "del", "dela", "delos", "della", "san", "sta", "sto", "van", "von", "da", "di"]);
@@ -145,7 +157,7 @@ export function seedSql(report, replace = false) {
     for (let slot = 1; slot <= household.seats; slot += 1) {
       const member = household.members[slot - 1] ?? null;
       const key = member ? guestKey(member) : null;
-      const surname = key?.split(" ").at(-1) ?? null;
+      const surname = member ? guestSurname(member) : null;
       statements.push(`INSERT INTO invite_seats (household_id,kind,slot,status,invited_name,name_key,surname_key,name,created_at,updated_at) VALUES (${quote(household.id)},${quote(member ? "member" : "plus_one")},${slot},'active',${quote(member)},${quote(member ? key : null)},${quote(member ? surname : null)},${quote(member)},${now},${now});`);
     }
   }

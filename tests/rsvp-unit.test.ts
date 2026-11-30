@@ -11,7 +11,8 @@ import {
   validateSubmissionProblems,
   verifyRsvpToken,
 } from "../src/lib/rsvp/logic.ts";
-import { normalizeGuestName } from "../src/lib/rsvp/store.ts";
+import { guestNameKey, normalizeGuestName } from "../src/lib/rsvp/store.ts";
+import { lookupInvite } from "../src/lib/rsvp/lookup.ts";
 import { createFakeRsvpStore, fakeFixtures } from "../src/lib/rsvp/store.ts";
 import { SLIPPER_SIZES } from "../src/lib/rsvp/slippers.ts";
 import { rsvpSubmitInput } from "../src/lib/rsvp/input.ts";
@@ -46,6 +47,41 @@ test("builds ticket data and an RFC 5545 calendar event", () => {
 
 test("normalizes accents, case, and spacing", () => {
   assert.equal(normalizeGuestName("  Sofía   CRUZ "), "sofia cruz");
+});
+
+test("matches invited-name spelling variants without changing the display name", () => {
+  const invite = (name: string, id = "one") => ({
+    id,
+    householdName: "Household",
+    ticketCode: id,
+    members: [name],
+    seats: 1,
+    seatList: [{ seatId: 1, kind: "member" as const, invitedName: name, name }],
+  });
+  for (const [query, invited] of [
+    ["Ma Teresa Dela Cruz", "Ma. Teresa Dela Cruz"],
+    ["Maria Teresa Dela Cruz", "Ma. Teresa Dela Cruz"],
+    ["Ma. Teresa Dela Cruz", "Maria Teresa Dela Cruz"],
+    ["Ma. Teresa De La Cruz", "Ma. Teresa Dela Cruz"],
+    ["Jose Santos", "Jose Santos Jr."],
+    ["Anne Marie O’Brien", "Anne-Marie O'Brien"],
+  ]) {
+    const result = lookupInvite(query, [invite(invited)]);
+    assert.equal(result && "matchedName" in result ? result.matchedName : null, invited);
+  }
+  assert.equal(guestNameKey("Ma. Teresa De La Cruz"), "maria teresa dela cruz");
+  const apostrophe = lookupInvite("O\u2018Brien", [invite("O'Brien")]);
+  assert.equal(apostrophe && "matchedName" in apostrophe ? apostrophe.matchedName : null, "O'Brien");
+  for (const query of ["O'Brien", "O\u2019Brien", "O\u2018Brien", "O`Brien", "O\u02BCBrien"]) {
+    const result = lookupInvite(query, [invite("O'Brien")]);
+    assert.equal(result && "matchedName" in result ? result.matchedName : null, "O'Brien");
+  }
+  assert.equal(lookupInvite("Jose Santos", [invite("Jose Santos Jr.", "jr"), invite("Jose Santos Sr.", "sr")]), null);
+  const optionalSuffix = lookupInvite("Jose Santos", [invite("Jose Santos Jr.", "jr")]);
+  assert.equal(optionalSuffix && "matchedName" in optionalSuffix ? optionalSuffix.matchedName : null, "Jose Santos Jr.");
+  const exactSuffix = lookupInvite("Jose Santos Jr", [invite("Jose Santos Jr.")]);
+  assert.equal(exactSuffix && "matchedName" in exactSuffix ? exactSuffix.matchedName : null, "Jose Santos Jr.");
+  assert.equal(lookupInvite("Jose Santos", [invite("Jose Santos", "one"), invite("Jose Santos", "two")]), null);
 });
 
 test("finds only safe, unambiguous near guest names", async () => {

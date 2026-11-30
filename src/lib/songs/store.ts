@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { getDb } from "../db/client.ts";
 import type { D1Database } from "../db/types.ts";
-import { fakeFixtures, normalizeGuestName } from "../rsvp/store.ts";
+import { fakeFixtures, guestNameKey } from "../rsvp/store.ts";
 
 export interface SongInput { name: string; song: string; artist?: string; dedication?: string; spotifyTrackId?: string; coverUrl?: string }
 export interface SongStore { add(input: SongInput): Promise<void> }
@@ -26,16 +26,16 @@ export class SongRateLimitError extends Error {
 export const createD1SongStore = (database: D1Database): SongStore => {
   const db = getDb(database);
   return { async add(input) {
-    const nameKey = normalizeGuestName(input.name);
-    const invited = await db.all(sql`select s.id from invite_seats s join households h on h.id = s.household_id
-      where s.name_key = ${nameKey} and s.status = 'active' and h.status = 'active' limit 1`);
-    let guest = invited.length > 0;
+    const nameKey = guestNameKey(input.name);
+    let guestSeats = await db.all(sql`select s.invited_name, s.name from invite_seats s join households h on h.id = s.household_id
+      where s.name_key = ${nameKey} and s.status = 'active' and h.status = 'active' and (s.kind = 'member' or s.name is not null) limit 1`);
+    let guest = guestSeats.length > 0;
     if (!guest) {
-      const namedSeats = await db.all(sql`select s.name from invite_seats s join households h on h.id = s.household_id
-        where s.status = 'active' and h.status = 'active' and s.name is not null`);
-      guest = namedSeats.some((seat) => {
-        const row = seat as { name?: string | null };
-        return row.name !== null && row.name !== undefined && normalizeGuestName(row.name) === nameKey;
+      guestSeats = await db.all(sql`select s.invited_name, s.name from invite_seats s join households h on h.id = s.household_id
+        where s.status = 'active' and h.status = 'active' and (s.kind = 'member' or s.name is not null)`);
+      guest = guestSeats.some((seat) => {
+        const row = seat as { invited_name?: string | null; name?: string | null };
+        return [row.invited_name, row.name].some((value) => value !== null && value !== undefined && guestNameKey(value) === nameKey);
       });
     }
     if (!guest) throw new SongGuestError();
@@ -62,10 +62,10 @@ export const createFakeSongStore = (): SongStore => {
     if (input.song === "TEST NAME CAP") throw new SongCapError("song-name-cap");
     if (input.song === "TEST RATE LIMIT") throw new SongRateLimitError();
     const guest = fakeFixtures.some((fixture) => (fixture.seatList ?? []).some((seat) =>
-      [seat.invitedName, seat.name].some((value) => value && normalizeGuestName(value) === normalizeGuestName(input.name))));
+      [seat.invitedName, seat.name].some((value) => value && guestNameKey(value) === guestNameKey(input.name))));
     if (!guest) throw new SongGuestError();
     if (fakeEntries.length >= 500) throw new SongCapError("song-total-cap");
-    if (fakeEntries.filter((entry) => normalizeGuestName(entry.name) === normalizeGuestName(input.name)).length >= 20) throw new SongCapError("song-name-cap");
+    if (fakeEntries.filter((entry) => guestNameKey(entry.name) === guestNameKey(input.name)).length >= 20) throw new SongCapError("song-name-cap");
     fakeEntries.push(input);
   } };
 };
