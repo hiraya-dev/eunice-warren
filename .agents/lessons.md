@@ -477,6 +477,16 @@ Maintenance rules (`--check` enforces the mechanical ones):
 - **Guard:** none
 - **Paths:** `src/components/sections/Rsvp.astro`, `tests/rsvp*.spec.ts`
 
+### L-082 — An optional field needs a way back to empty
+- **Date:** 2026-11-30
+- **Trigger:** #191 Local-review round (the user's correction: slipper size became optional, but its placeholder option stayed disabled, so a picked size could not be cleared)
+- **Symptom:** a guest who picked a slipper size and changed their mind was stuck with their last choice.
+- **Root cause:** making a field optional loosened validation only; the control still had no empty choice.
+- **Rule:** when a required field becomes optional, give its control a selectable empty state (an enabled empty option, a clear button) and store empty as `undefined`.
+- **Check:** a spec picks a value, clears it, moves away and back, and expects the empty value (`tests/rsvp-paths.spec.ts` "lets a guest clear a picked slipper size").
+- **Guard:** none
+- **Paths:** `src/components/sections/Rsvp.astro`, `src/components/admin/**`
+
 ## Data and backend
 
 ### L-045 — External data the user owns is read-only

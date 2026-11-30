@@ -430,7 +430,6 @@ const {
             const placeholder = document.createElement("option");
             placeholder.value = "";
             placeholder.textContent = copy.copy.sizePlaceholder;
-            placeholder.disabled = true;
             placeholder.selected = !seat.slipperSize;
             select.append(placeholder);
             for (const group of ["Women's", "Men's"] as const) {
@@ -447,7 +446,7 @@ const {
               select.append(optgroup);
             }
             select.addEventListener("change", () => {
-              seat.slipperSize = select.value;
+              seat.slipperSize = select.value || undefined;
               select.removeAttribute("aria-invalid");
             });
             label.htmlFor = select.id;

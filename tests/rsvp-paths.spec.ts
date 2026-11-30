@@ -155,6 +155,20 @@ test.describe("RSVP paths", () => {
     await expect(section.locator("[data-rsvp-slipper-list] select").first()).toHaveValue("");
   });
 
+  test("lets a guest clear a picked slipper size", { tag: ["@single"] }, async ({ page }) => {
+    const section = rsvp(page);
+    await findInvite(page, santos.members[0], santos);
+    await section.locator("#rsvp-seat-0").check();
+    await section.getByRole("button", { name: "Continue" }).click();
+    const slipper = section.locator("[data-rsvp-slipper-list] select").first();
+    await slipper.selectOption("W 7");
+    await slipper.selectOption("");
+    await expect(slipper).toHaveValue("");
+    await section.locator("[data-rsvp-details-back]").click();
+    await section.getByRole("button", { name: "Continue" }).click();
+    await expect(section.locator("[data-rsvp-slipper-list] select").first()).toHaveValue("");
+  });
+
   test("has no attending radios in the guest RSVP section", { tag: ["@single"] }, async ({ page }) => {
     const section = rsvp(page);
     await findInvite(page, santos.members[0], santos);
