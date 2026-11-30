@@ -27,6 +27,7 @@ const SAMPLE_HOST: AdminHost = {
 };
 let jwksCache:
   { expires: number; keys: Record<string, JsonWebKey> } | undefined;
+let lastJwksFetchAt: number | undefined;
 const leeway = 60;
 
 function text(env: Env, key: string) {
@@ -105,11 +106,13 @@ export async function verifyAccessJwt(
     if (!keys) {
       keys = await fetchJwks(url);
       jwksCache = { keys, expires: now + 300 };
+      lastJwksFetchAt = now;
     }
     let jwk = keys[header.kid];
-    if (!jwk) {
+    if (!jwk && (lastJwksFetchAt === undefined || now - lastJwksFetchAt > 60)) {
       keys = await fetchJwks(url);
       jwksCache = { keys, expires: now + 300 };
+      lastJwksFetchAt = now;
       jwk = keys[header.kid];
     }
     if (!jwk) return null;
@@ -181,5 +184,6 @@ export function adminRejectResponse(reason: "not-host" | "forbidden"): {
 
 export function resetJwksCacheForTests() {
   jwksCache = undefined;
+  lastJwksFetchAt = undefined;
 }
 export type AdminD1Env = Env & { DB?: D1Database };

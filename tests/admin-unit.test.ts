@@ -258,6 +258,7 @@ const encode = (value: unknown) =>
 async function token(
   overrides: Record<string, unknown> = {},
   keyOverride?: CryptoKey,
+  kid = "key-1",
 ) {
   const pair = keyOverride
     ? null
@@ -275,7 +276,7 @@ async function token(
   const publicKey = pair
     ? await crypto.subtle.exportKey("jwk", pair.publicKey)
     : { kty: "RSA", n: "bad", e: "AQAB" };
-  const header = encode({ alg: "RS256", kid: "key-1" });
+  const header = encode({ alg: "RS256", kid });
   const claims = {
     iss: "https://warren.cloudflareaccess.com",
     aud: "app-aud",
@@ -293,7 +294,7 @@ async function token(
   );
   return {
     token: `${header}.${payload}.${Buffer.from(signature).toString("base64url")}`,
-    keys: { "key-1": publicKey },
+    keys: { [kid]: publicKey },
   };
 }
 
@@ -389,7 +390,7 @@ test("rejects alg none and HS256", async () => {
   }
 });
 
-test("rejects missing and unknown key ids, refetching once for an unknown id", async () => {
+test("rejects missing and unknown key ids without refetching right after a fetch", async () => {
   const made = await token();
   const parts = made.token.split(".");
   const missing = `${encode({ alg: "RS256" })}.${parts[1]}.${parts[2]}`;
@@ -413,7 +414,98 @@ test("rejects missing and unknown key ids, refetching once for an unknown id", a
     }),
     null,
   );
+  assert.equal(fetches, 1);
+});
+
+test("throttles unknown key refetches for 60 seconds", async () => {
+  resetJwksCacheForTests();
+  const made = await token();
+  const parts = made.token.split(".");
+  let fetches = 0;
+  const unknownTokens = ["random-1", "random-2", "random-3", "random-4"].map(
+    (kid) => `${encode({ alg: "RS256", kid })}.${parts[1]}.${parts[2]}`,
+  );
+  for (const unknown of unknownTokens) {
+    assert.equal(
+      await verifyAccessJwt(unknown, config, {
+        fetchJwks: async () => {
+          fetches += 1;
+          return made.keys;
+        },
+        now: () => 1000,
+      }),
+      null,
+    );
+  }
+  assert.equal(fetches, 1);
+});
+
+test("refetches after 60 seconds so a rotated key verifies", async () => {
+  resetJwksCacheForTests();
+  const first = await token();
+  const rotatedPair = await crypto.subtle.generateKey(
+    {
+      name: "RSASSA-PKCS1-v1_5",
+      modulusLength: 2048,
+      publicExponent: new Uint8Array([1, 0, 1]),
+      hash: "SHA-256",
+    },
+    true,
+    ["sign", "verify"],
+  );
+  const rotatedToken = await token(
+    {},
+    (rotatedPair as CryptoKeyPair).privateKey,
+    "key-2",
+  );
+  rotatedToken.keys["key-2"] = await crypto.subtle.exportKey(
+    "jwk",
+    (rotatedPair as CryptoKeyPair).publicKey,
+  );
+  let now = 1000;
+  let fetches = 0;
+  assert.ok(
+    await verifyAccessJwt(first.token, config, {
+      fetchJwks: async () => {
+        fetches += 1;
+        return first.keys;
+      },
+      now: () => now,
+    }),
+  );
+  now = 1061;
+  assert.ok(
+    await verifyAccessJwt(rotatedToken.token, config, {
+      fetchJwks: async () => {
+        fetches += 1;
+        return { ...first.keys, ...rotatedToken.keys };
+      },
+      now: () => now,
+    }),
+  );
   assert.equal(fetches, 2);
+});
+
+test("does not refetch an unknown key at or just under 60 seconds", async () => {
+  resetJwksCacheForTests();
+  const made = await token();
+  const parts = made.token.split(".");
+  const unknown = `${encode({ alg: "RS256", kid: "unknown" })}.${parts[1]}.${parts[2]}`;
+  let now = 1000;
+  let fetches = 0;
+  const dependencies = {
+    fetchJwks: async () => {
+      fetches += 1;
+      return made.keys;
+    },
+    now: () => now,
+  };
+  assert.equal(await verifyAccessJwt(unknown, config, dependencies), null);
+  now = 1059.999;
+  assert.equal(await verifyAccessJwt(unknown, config, dependencies), null);
+  now = 1060;
+  assert.equal(await verifyAccessJwt(unknown, config, dependencies), null);
+  assert.equal(fetches, 1);
 });
 
 test("rejects malformed tokens", async () => {
