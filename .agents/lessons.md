@@ -457,6 +457,16 @@ Maintenance rules (`--check` enforces the mechanical ones):
 - **Guard:** none
 - **Paths:** `src/pages/admin/**`, `src/components/admin/**`, `src/styles/admin.css`
 
+### L-079 — A new early return in a form step must respect every answer
+- **Date:** 2026-11-30
+- **Trigger:** #186 CHANGES_REQUIRED (the step 2 Continue handler committed an open seat edit box before checking the answer; with "No" chosen and a blank plus-one box open, Continue returned with its message hidden, and the guest could not decline)
+- **Symptom:** a fix for one path (a typed name lost on Continue) blocked another path (declining) with no visible error.
+- **Root cause:** the new block ran ahead of the existing `attending` checks and read state (`editingSeat`) that the hidden guest list still held.
+- **Rule:** when adding a check or early return to an RSVP step handler, walk it once for each answer (Yes and No) and for state left behind by a hidden part of the form, and give each early return a visible message in the shown panel.
+- **Check:** a spec covers the new block with "No" chosen as well as "Yes".
+- **Guard:** none
+- **Paths:** `src/components/sections/Rsvp.astro`, `tests/rsvp*.spec.ts`
+
 ## Data and backend
 
 ### L-045 — External data the user owns is read-only

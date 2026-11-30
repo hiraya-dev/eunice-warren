@@ -5,6 +5,8 @@ export interface TurnstileApi {
   remove: (widget: string | number | undefined) => void;
 }
 
+const TURNSTILE_TIMEOUT_MS = 60_000;
+
 declare global {
   interface Window { turnstile?: TurnstileApi; }
 }
@@ -14,17 +16,27 @@ export const isFakeTurnstileMode = (publicStore: string | undefined, dev: boolea
 
 export function createTurnstileController(fakeMode: boolean) {
   let widget: string | number | undefined;
+  let widgetContainer: HTMLElement | undefined;
   let closed = false;
   let prefetched: { token: string; createdAt: number } | undefined;
   let inFlight: Promise<string | undefined> | undefined;
   let resolvePending: ((token: string) => void) | undefined;
   let rejectActive: ((reason: Error) => void) | undefined;
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
   const stale = (value: { createdAt: number }) => Date.now() - value.createdAt >= 280_000;
   const consumePrefetched = () => {
     const current = prefetched;
     if (!current || stale(current)) return undefined;
     prefetched = undefined;
     return current.token;
+  };
+  const moveWidget = (container: HTMLElement) => {
+    if (widget !== undefined && widgetContainer !== container) {
+      window.turnstile?.remove(widget);
+      widget = undefined;
+      widgetContainer = undefined;
+      prefetched = undefined;
+    }
   };
   const load = () => new Promise<void>((resolve, reject) => {
     if (window.turnstile) return resolve();
@@ -45,6 +57,7 @@ export function createTurnstileController(fakeMode: boolean) {
         try {
           await load();
           if (closed) throw new Error("Turnstile unavailable");
+          moveWidget(container);
           if (widget === undefined) {
             container.replaceChildren();
             if (closed) throw new Error("Turnstile unavailable");
@@ -55,19 +68,33 @@ export function createTurnstileController(fakeMode: boolean) {
               "refresh-expired": "auto",
               callback: (token: string) => {
                 if (closed) return;
+                if (timeoutId) clearTimeout(timeoutId);
+                timeoutId = undefined;
                 prefetched = { token, createdAt: Date.now() };
                 resolvePending?.(token);
                 resolvePending = undefined;
                 rejectActive = undefined;
               },
               "expired-callback": () => { prefetched = undefined; },
+              "timeout-callback": () => {
+                prefetched = undefined;
+                const fail = rejectActive;
+                resolvePending = undefined;
+                rejectActive = undefined;
+                if (timeoutId) clearTimeout(timeoutId);
+                timeoutId = undefined;
+                fail?.(new Error("Turnstile timed out"));
+              },
               "error-callback": () => {
                 const fail = rejectActive;
                 resolvePending = undefined;
                 rejectActive = undefined;
+                if (timeoutId) clearTimeout(timeoutId);
+                timeoutId = undefined;
                 fail?.(new Error("Turnstile rejected"));
               },
             });
+            widgetContainer = container;
             if (closed) {
               window.turnstile?.remove(widget);
               widget = undefined;
@@ -77,6 +104,15 @@ export function createTurnstileController(fakeMode: boolean) {
           if (closed) throw new Error("Turnstile unavailable");
           window.turnstile!.reset(widget);
           if (closed) throw new Error("Turnstile unavailable");
+          if (timeoutId) clearTimeout(timeoutId);
+          timeoutId = setTimeout(() => {
+            prefetched = undefined;
+            const fail = rejectActive;
+            resolvePending = undefined;
+            rejectActive = undefined;
+            timeoutId = undefined;
+            fail?.(new Error("Turnstile timed out"));
+          }, TURNSTILE_TIMEOUT_MS);
           window.turnstile!.execute(widget);
         } catch (error) {
           if (rejectActive === reject) {
@@ -97,6 +133,7 @@ export function createTurnstileController(fakeMode: boolean) {
     if (fakeMode) return "local-test-token";
     if (closed) throw new Error("Turnstile unavailable");
     while (true) {
+      moveWidget(container);
       const ready = consumePrefetched();
       if (ready) return ready;
       if (closed) throw new Error("Turnstile unavailable");
@@ -122,11 +159,14 @@ export function createTurnstileController(fakeMode: boolean) {
   const close = () => {
     closed = true;
     prefetched = undefined;
+    if (timeoutId) clearTimeout(timeoutId);
+    timeoutId = undefined;
     rejectActive?.(new Error("Turnstile unavailable"));
     resolvePending = undefined;
     rejectActive = undefined;
     if (!fakeMode && widget !== undefined) window.turnstile?.remove(widget);
     widget = undefined;
+    widgetContainer = undefined;
   };
   return { getToken, prefetch, reset, close };
 }
