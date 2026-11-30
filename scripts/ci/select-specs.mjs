@@ -133,6 +133,10 @@ export const SPEC_SOURCES = {
     "src/lib/guest.ts",
     "src/scripts/turnstile.ts",
   ],
+  "tests/rsvp-closed.spec.ts": [
+    "src/components/sections/Rsvp.astro",
+    "src/content/rsvp/",
+  ],
   "tests/rsvp-ticket.spec.ts": [
     "src/components/sections/RsvpTicketPrinter.astro",
     "src/lib/rsvp/",

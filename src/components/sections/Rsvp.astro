@@ -3,7 +3,7 @@ import { Image } from "astro:assets";
 import type { HTMLAttributes } from "astro/types";
 import stamp from "@/assets/images/rsvp/stamp-received.png";
 import postcardPaper from "@/assets/textures/postcard-paper.jpg";
-import { CHURCH_MAP_URL, MESSAGE_US_HREF, RSVP_DEADLINE_LABEL, WEDDING_CALENDAR_PATH } from "@/consts";
+import { CHURCH_MAP_URL, MESSAGE_US_HREF, RSVP_DEADLINE, RSVP_DEADLINE_LABEL, WEDDING_CALENDAR_PATH } from "@/consts";
 import RsvpTicketPrinter from "@/components/sections/RsvpTicketPrinter.astro";
 import { getCollection } from "astro:content";
 
@@ -38,6 +38,7 @@ const {
     class="rsvp_layout"
     data-rsvp-init
     data-rsvp-deadline={RSVP_DEADLINE_LABEL}
+    data-rsvp-closes-at={RSVP_DEADLINE}
   >
     <div class="rsvp_left">
       <header class="rsvp_header" data-rsvp-header data-fade-in>
@@ -248,6 +249,14 @@ const {
                 data-rsvp-edit>{copy.editRsvp}</button
               >
             </div>
+
+            <div class="rsvp_panel rsvp_closed" data-rsvp-closed hidden>
+              <h3>{copy.closedHeading}</h3>
+              <p class="rsvp_help">{copy.closedBody}</p>
+              <div class="rsvp_actions">
+                <a class="rsvp_text-link" href={messageHref}>{copy.closedLink}</a>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -272,6 +281,21 @@ const {
       .forEach((root) => {
         if (root.dataset.rsvpReady) return;
         root.dataset.rsvpReady = "true";
+        let isClosed = false;
+        const isAfterDeadline = () => Date.now() >= Date.parse(root.dataset.rsvpClosesAt ?? "");
+        const showClosed = () => {
+          isClosed = true;
+          root.querySelector<HTMLElement>("[data-rsvp-intro]")!.textContent = copy.copy.closedIntro;
+          root.querySelector<HTMLElement>("[data-rsvp-invitation]")!.hidden = true;
+          root.querySelector<HTMLElement>("[data-rsvp-steps]")!.hidden = true;
+          root.querySelector<HTMLElement>("[data-rsvp-sent-steps]")!.hidden = true;
+          root.querySelectorAll<HTMLElement>("[data-rsvp-panel]").forEach((panel) => { panel.hidden = true; });
+          root.querySelector<HTMLElement>("[data-rsvp-closed]")!.hidden = false;
+        };
+        if (isAfterDeadline()) {
+          showClosed();
+          return;
+        }
         const fakeMode = isFakeTurnstileMode(import.meta.env.PUBLIC_RSVP_STORE, import.meta.env.DEV);
         const turnstile = createTurnstileController(fakeMode);
         let invite: Invite | null = null;
@@ -322,6 +346,10 @@ const {
             : copy.copy.plansChange.replace("{deadline}", () => deadline);
         };
         const restoreIntro = () => {
+          if (isClosed || isAfterDeadline()) {
+            showClosed();
+            return;
+          }
           title.replaceChildren(
             document.createTextNode(copy.copy.titleBefore),
             document.createElement("br"),
@@ -330,6 +358,7 @@ const {
           intro.textContent = copy.copy.intro.replace("{deadline}", () => deadline);
         };
         const setStep = (next: typeof step) => {
+          if (isClosed) return;
           step = next;
           if (next === "3") renderAfterParty();
           updateInvitation();
@@ -618,6 +647,10 @@ const {
               });
               if (nameInput.value !== submittedValue) return;
               if (result.error || !result.data) {
+                if (result.error?.code === "GONE") {
+                  showClosed();
+                  return;
+                }
                 suggestion = "";
                 setFindLabel(copy.copy.find);
                 error.textContent =
@@ -678,7 +711,11 @@ const {
               renderSeats();
               root.dataset.rsvpToken = token;
               setStep("2");
-            } catch {
+            } catch (caught) {
+              if ((caught as { code?: string })?.code === "GONE") {
+                showClosed();
+                return;
+              }
               suggestion = "";
               setFindLabel(copy.copy.find);
               error.textContent = copy.copy.genericError;
@@ -823,12 +860,20 @@ const {
                   name: matchedName,
                   turnstileToken: await turnstile.getToken(root.querySelectorAll<HTMLElement>("[data-rsvp-turnstile]")[1]),
                 });
+                if (refreshed.error?.code === "GONE") {
+                  showClosed();
+                  return;
+                }
                 if (refreshed.data?.invite && refreshed.data.token) {
                   root.dataset.rsvpToken = refreshed.data.token;
                   result = await submitRsvp();
                 }
               }
               if (result.error) {
+                if (result.error.code === "GONE") {
+                  showClosed();
+                  return;
+                }
                 if (result.error.code === "CONFLICT") {
                   const typed = new Map(seats.map((seat) => [seat.seatId, { ...seat }]));
                   const refreshed = await actions.rsvp.find({
@@ -859,7 +904,11 @@ const {
                 submitError.hidden = false;
                 return;
               }
-            } catch {
+            } catch (caught) {
+              if ((caught as { code?: string })?.code === "GONE") {
+                showClosed();
+                return;
+              }
               submitError.textContent = copy.copy.genericError;
               submitError.hidden = false;
               return;
@@ -1097,7 +1146,8 @@ const {
       writing-mode: vertical-rl;
     }
     .rsvp_panel form,
-    .rsvp_sent {
+    .rsvp_sent,
+    .rsvp_closed {
       display: flex;
       flex-direction: column;
       gap: var(--space-5);
