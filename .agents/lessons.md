@@ -579,6 +579,16 @@ Maintenance rules (`--check` enforces the mechanical ones):
 - **Guard:** none
 - **Paths:** `src/lib/rsvp/**`, `src/lib/songs/**`
 
+### L-083 — A rate limit stamps before it awaits
+- **Date:** 2026-12-01
+- **Trigger:** #192 CHANGES_REQUIRED (the Access certs refetch throttle recorded its timestamp after `await fetchJwks`, so failed and concurrent refetches were not throttled)
+- **Symptom:** a "once per 60 s" throttle still let every failing request, and every request in a concurrent burst, make the outbound call it was meant to limit.
+- **Root cause:** the throttle state was written after the awaited call returned. A rejection skipped the write, and concurrent requests all read the old state before any call finished.
+- **Rule:** a throttle or rate limit records its attempt synchronously, before the first `await` of the guarded call. Do not share an in-flight promise across Worker requests to coalesce instead: workerd ties promises and I/O to the request that created them. Brief one test for a rejecting call and one for a concurrent burst (`Promise.all`).
+- **Check:** `tests/admin-unit.test.ts` "throttles a rejected unknown-key refetch after a warm cache" and "throttles concurrent unknown-key refetches after the throttle window" fail when `lastJwksFetchAt = now` moves after `await fetchJwks(url)`.
+- **Guard:** none
+- **Paths:** `src/lib/**`, `src/pages/api/**`, `src/actions/**`
+
 ## CI scripts
 
 ### L-019 — Build a parser's test fixtures from the real output
