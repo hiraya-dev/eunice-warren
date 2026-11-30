@@ -706,6 +706,22 @@ const {
           .querySelector<HTMLFormElement>("[data-rsvp-attending]")!
           .addEventListener("submit", (event) => {
             event.preventDefault();
+            if (editingSeat >= 0) {
+              const index = editingSeat;
+              const input = root.querySelector<HTMLInputElement>(`#rsvp-seat-name-${index}`);
+              const message = input?.closest(".rsvp_seat-edit")?.querySelector<HTMLElement>(".rsvp_error");
+              const value = input?.value.trim() ?? "";
+              if (!value) {
+                if (message) message.hidden = false;
+                input?.focus();
+                return;
+              }
+              seats[index].name = value;
+              if (seats[index].original === null) seats[index].attending = true;
+              clearGuestError();
+              editingSeat = -1;
+              renderSeats(index, "action");
+            }
             if (attending && !seats.some((seat) => seat.attending)) {
               const error = root.querySelector<HTMLElement>("[data-rsvp-guest-error]")!;
               error.textContent = copy.copy.guestError;
@@ -805,7 +821,7 @@ const {
               if (result.error?.code === "UNAUTHORIZED") {
                 const refreshed = await actions.rsvp.find({
                   name: matchedName,
-                  turnstileToken: await turnstile.getToken(root.querySelectorAll<HTMLElement>("[data-rsvp-turnstile]")[0]),
+                  turnstileToken: await turnstile.getToken(root.querySelectorAll<HTMLElement>("[data-rsvp-turnstile]")[1]),
                 });
                 if (refreshed.data?.invite && refreshed.data.token) {
                   root.dataset.rsvpToken = refreshed.data.token;
@@ -817,7 +833,7 @@ const {
                   const typed = new Map(seats.map((seat) => [seat.seatId, { ...seat }]));
                   const refreshed = await actions.rsvp.find({
                     name: matchedName,
-                    turnstileToken: await turnstile.getToken(root.querySelectorAll<HTMLElement>("[data-rsvp-turnstile]")[0]),
+                    turnstileToken: await turnstile.getToken(root.querySelectorAll<HTMLElement>("[data-rsvp-turnstile]")[1]),
                   });
                   if (refreshed.data?.invite) {
                     invite = refreshed.data.invite as unknown as Invite;
@@ -852,6 +868,9 @@ const {
               submit.disabled = false;
               submit.removeAttribute("aria-busy");
             }
+            seats.forEach((seat) => {
+              if (seat.name.trim()) seat.shownName = seat.name;
+            });
             root.querySelector<HTMLElement>(
               "[data-rsvp-email-summary]",
             )!.textContent = email.value;
