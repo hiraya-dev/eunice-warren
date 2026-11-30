@@ -189,39 +189,28 @@ test.describe("RSVP paths", () => {
     await expect(section.locator("[data-rsvp-panel='3']")).toBeVisible();
   });
 
-  test("restores an undone seat name after a successful send", async ({ page }) => {
-    test.slow();
-    await withLimLock(async () => {
-      const section = rsvp(page);
-      await findInvite(page, lim.members[0], lim);
-      const original = lim.members[0];
-      await section.locator("input[name='attending'][value='yes']").check();
-      await section.locator("#rsvp-seat-0").check();
-      await section.getByRole("button", { name: `Edit ${original}` }).click();
-      const changed = `${original} Run ${Date.now()}`;
-      await section.locator("[aria-label='Name for seat 1']").fill(changed);
-      await section.getByRole("button", { name: `Done editing ${original}` }).click();
-      await submitRsvp(page, `lim-name-${Date.now()}@example.com`);
-      const ticket = page.locator("#rsvp-ticket-modal");
-      await expect(ticket).toBeVisible();
-      await page.keyboard.press("Escape");
-      await expect(ticket).toBeHidden();
-      await expect(section.locator("[data-rsvp-panel='sent']")).toBeVisible();
-      await section.locator("[data-rsvp-edit]").click();
-      await section.getByRole("button", { name: `Edit ${changed}` }).click();
-      await section.getByRole("button", { name: `Undo name change for ${changed}` }).click();
-      await submitRsvp(page, `lim-undo-${Date.now()}@example.com`);
-      await expect(ticket).toBeVisible();
-      await page.keyboard.press("Escape");
-      await expect(ticket).toBeHidden();
-      await expect(section.locator("[data-rsvp-panel='sent']")).toBeVisible();
-
-      await page.reload();
-      await section.scrollIntoViewIfNeeded();
-      await reveal(section.locator("[data-rsvp-name]"));
-      await findInvite(page, original, lim);
-      await expect(section.locator("[data-rsvp-seat-list] .rsvp_seat-row").first()).toContainText(original);
-    });
+  test("tells the server the sent name when an undone name is sent again", async ({ page }) => {
+    const section = rsvp(page);
+    await findInvite(page, cruz.members[0], cruz);
+    const original = cruz.members[0];
+    await section.locator("#rsvp-seat-0").check();
+    await section.getByRole("button", { name: `Edit ${original}` }).click();
+    const changed = `${original} Substitute`;
+    await section.locator("[aria-label='Name for seat 1']").fill(changed);
+    await section.getByRole("button", { name: `Done editing ${original}` }).click();
+    await submitRsvp(page, "cruz-renamed@example.com");
+    const ticket = page.locator("#rsvp-ticket-modal");
+    await expect(ticket).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(ticket).toBeHidden();
+    await section.locator("[data-rsvp-edit]").click();
+    await section.getByRole("button", { name: `Edit ${changed}` }).click();
+    await section.getByRole("button", { name: `Undo name change for ${changed}` }).click();
+    const resent = page.waitForRequest((request) => request.url().includes("/_actions/rsvp.submit"));
+    await submitRsvp(page, "cruz-undone@example.com");
+    const seat = (JSON.parse((await resent).postData() ?? "{}") as { seats: Array<{ name: string; shownName: string }> }).seats[0];
+    expect(seat.name).toBe(original);
+    expect(seat.shownName).toBe(changed);
   });
 
   test("blocks duplicate attending names until one seat is renamed", async ({ page }) => {
