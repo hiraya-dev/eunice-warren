@@ -46,10 +46,13 @@ test.describe("home page links", { tag: ["@smoke"] }, () => {
       await expect(link).toHaveAttribute("target", "_blank");
       await expect(link).toHaveAttribute("rel", "noopener");
     }
-    await expect(page.locator(".rsvp_actions a.rsvp_text-link")).toHaveAttribute(
-      "href",
-      messageHref,
-    );
+    for (const link of [
+      page.locator("[data-rsvp-find] .rsvp_actions a.rsvp_text-link"),
+      page.locator("[data-rsvp-closed] a.rsvp_text-link"),
+    ]) {
+      await expect(link).toHaveCount(1);
+      await expect(link).toHaveAttribute("href", messageHref);
+    }
   });
 
   test.describe("preloader", () => {

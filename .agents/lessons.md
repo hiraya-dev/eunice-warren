@@ -277,11 +277,11 @@ Maintenance rules (`--check` enforces the mechanical ones):
 
 ### L-077 — Grep every spec for a value you change
 - **Date:** 2026-11-27
-- **Trigger:** #175, red CI (`e2e (smoke)`: `tests/links.spec.ts` still expected the footer link's old `#hero` href)
+- **Trigger:** #175, red CI (`e2e (smoke)`: `tests/links.spec.ts` still expected the footer link's old `#hero` href); #188, red CI (`webkit`: a new hidden closed-card link reused `.rsvp_text-link` inside `.rsvp_actions`, so `tests/links.spec.ts`'s single-link locator hit two elements)
 - **Symptom:** the footer spec was updated and passed locally, but a second spec in another file pinned the same attribute and failed on the runner.
 - **Root cause:** only the spec named after the component was searched and run; the search for other uses of `#hero` was a zsh `--include=*.ts` glob that errored, and the error went unread.
-- **Rule:** when a diff changes an href, id, class or attribute value, search all of `tests/` for the old value with a plain `grep -rn -- '<old value>' tests` and update or run every spec that hits, before the first push.
-- **Check:** the PR's `task.md` names that grep and its hits.
+- **Rule:** when a diff changes an href, id, class or attribute value, search all of `tests/` for the old value with a plain `grep -rn -- '<old value>' tests` and update or run every spec that hits, before the first push. When a diff adds an element that reuses existing classes or an existing href (even hidden), grep `tests/` for each of those classes and the href too, since a locator that matched one element can now match two.
+- **Check:** the PR's `task.md` names that grep (old values, and the reused classes and hrefs of added elements) and its hits.
 - **Guard:** none
 - **Paths:** `src/components/**`, `src/layouts/**`, `tests/**`
 
