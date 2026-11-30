@@ -1,10 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { createHash } from "node:crypto";
-import { mkdirSync, rmSync, statSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fakeFixtures } from "../src/lib/rsvp/store";
 import { reveal } from "./helpers/reveal";
+
+const rsvpCopy = JSON.parse(readFileSync("src/content/rsvp/rsvp.json", "utf8")) as { copy: { seats: string; decline: string; noneComing: string } };
 
 const rsvp = (page: import("@playwright/test").Page) =>
   page.locator("#rsvp");
@@ -84,11 +86,11 @@ test.describe("RSVP paths", () => {
 
     const count = section.locator("[data-rsvp-count]");
     const initialCount = cruz.members.length;
-    await expect(count).toHaveText(`${initialCount} of ${cruz.seats} seats`);
+    await expect(count).toHaveText(rsvpCopy.copy.seats.replace("{count}", String(initialCount)).replace("{total}", String(cruz.seats)));
 
     const untickedGuest = cruz.members[0];
     await section.locator("#rsvp-seat-0").uncheck();
-    await expect(count).toHaveText(`${initialCount - 1} of ${cruz.seats} seats`);
+    await expect(count).toHaveText(rsvpCopy.copy.seats.replace("{count}", String(initialCount - 1)).replace("{total}", String(cruz.seats)));
 
     await submitRsvp(page, "mateo@example.com");
     const ticket = page.locator("#rsvp-ticket-modal");
@@ -119,7 +121,7 @@ test.describe("RSVP paths", () => {
     await expect(section.locator("[data-rsvp-not-coming]")).toContainText(cruz.members[1]);
   });
 
-  test("requires a slipper size before submitting", async ({ page }) => {
+  test("submits without a slipper size", async ({ page }) => {
     const section = rsvp(page);
     await findInvite(page, santos.members[0], santos);
     await section.locator("#rsvp-seat-0").check();
@@ -127,15 +129,7 @@ test.describe("RSVP paths", () => {
     await expect(section.locator("[data-rsvp-not-coming]")).toBeHidden();
     await section.locator("#rsvp-email").fill("liza-size@example.com");
     await section.getByRole("button", { name: "Send RSVP" }).click();
-    const select = section.locator("[data-rsvp-slipper-list] select").first();
-    await expect(select).toBeFocused();
-    const rowError = select.locator("xpath=ancestor::*[contains(@class,'rsvp_after-party-row')]").locator(".rsvp_slipper-error");
-    await expect(rowError).toHaveRole("alert");
-    await expect(rowError).toBeVisible();
-    await expect(select).toHaveAttribute("aria-invalid", "true");
-    await select.selectOption("W 7");
-    await expect(rowError).toBeHidden();
-    await expect(select).not.toHaveAttribute("aria-invalid");
+    await expect(section.locator("[data-rsvp-panel='sent']")).toBeVisible();
   });
 
   test("renames a member via Edit before submitting", async ({ page }) => {
@@ -195,7 +189,7 @@ test.describe("RSVP paths", () => {
     await section.locator("#rsvp-seat-0").check();
     await section.locator("#rsvp-seat-1").check();
     await expect(section.locator("[aria-label='Name for seat 2']")).toBeVisible();
-    await section.locator("input[name='attending'][value='no']").check();
+    await section.getByRole("button", { name: rsvpCopy.copy.noneComing }).click();
     await section.getByRole("button", { name: "Continue" }).click();
     await expect(section.locator("[data-rsvp-panel='3']")).toBeVisible();
   });
@@ -283,12 +277,12 @@ test.describe("RSVP paths", () => {
 
     await section.locator("[data-rsvp-edit]").click();
     await expect(section.locator("[data-rsvp-panel='2']")).toBeVisible();
-    await section.locator("input[name='attending'][value='no']").check();
+    await section.getByRole("button", { name: rsvpCopy.copy.noneComing }).click();
     await submitRsvp(page, "liza-edit@example.com");
 
     await expect(section.locator("[data-rsvp-panel='sent']")).toBeVisible();
     await expect(visiblePanels(page)).toHaveCount(1);
-    await expect(section.locator("[data-rsvp-attending-summary]")).toHaveText(/declines/);
+    await expect(section.locator("[data-rsvp-attending-summary]")).toHaveText(rsvpCopy.copy.decline);
     await expect(section.locator("[data-rsvp-guests-summary]")).toBeHidden();
   });
 
@@ -297,7 +291,7 @@ test.describe("RSVP paths", () => {
     await withLimLock(async () => {
       const section = rsvp(page);
       await findInvite(page, lim.members[0], lim);
-      await section.locator("input[name='attending'][value='no']").check();
+      await section.getByRole("button", { name: rsvpCopy.copy.noneComing }).click();
       await submitRsvp(page, "paolo-decline@example.com");
       await expect(section.locator("[data-rsvp-panel='sent']")).toBeVisible();
 
@@ -310,7 +304,6 @@ test.describe("RSVP paths", () => {
         householdName: lim.householdName,
         seats: lim.seats,
       });
-      await section.locator("input[name='attending'][value='yes']").check();
       for (let index = 0; index < lim.members.length; index += 1) {
         await expect(section.locator(`#rsvp-seat-${index}`)).not.toBeChecked();
       }

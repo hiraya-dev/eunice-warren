@@ -132,26 +132,12 @@ const {
                 <h3 tabindex="-1" data-rsvp-heading>
                   {copy.greetingBefore} <span data-rsvp-first-name></span>{copy.greetingAfter}
                 </h3>
-                <fieldset class="rsvp_options">
-                  <legend>{copy.attendingLegend}</legend><label
-                    class="rsvp_option"
-                    ><input
-                      type="radio"
-                      name="attending"
-                      value="yes"
-                      checked
-                    /><span>{copy.accept}</span></label
-                  ><label class="rsvp_option"
-                    ><input type="radio" name="attending" value="no" /><span
-                      >{copy.decline}</span
-                    ></label
-                  >
-                </fieldset>
                 <fieldset class="rsvp_guest-list" data-rsvp-guests>
                   <legend class="rsvp_guest-list-header"><span class="rsvp_guest-list-wide">{copy.guestsWide}</span><span class="rsvp_guest-list-narrow" aria-hidden="true">{copy.guestsNarrow}</span><output data-rsvp-count aria-live="polite"></output></legend>
                   <div data-rsvp-seat-list></div>
-                  <p class="rsvp_help rsvp_guest-help" data-rsvp-guest-help>{copy.guestHelp}</p>
-                  <p class="rsvp_error rsvp_guest-error" data-rsvp-guest-error role="alert" hidden>{copy.guestError}</p>
+                  <button class="rsvp_text-link" type="button" data-rsvp-none>{copy.noneComing}</button>
+                  <p class="rsvp_help rsvp_guest-help" data-rsvp-guest-help>{copy.guestHelp.replace("{deadline}", () => RSVP_DEADLINE_LABEL)}</p>
+                  <p class="rsvp_error rsvp_guest-error" data-rsvp-guest-error role="alert" hidden></p>
                 </fieldset>
                 <div class="rsvp_actions">
                   <button class="rsvp_back" type="button" data-rsvp-back
@@ -391,8 +377,11 @@ const {
         const updateGuestControls = () => {
           const count = root.querySelector<HTMLOutputElement>("[data-rsvp-count]")!;
           const attendingCount = seats.filter((seat) => seat.attending).length;
-          count.value = copy.copy.seats.replace("{count}", () => String(attendingCount)).replace("{total}", () => String(invite?.seats ?? 0));
-          count.textContent = copy.copy.seats.replace("{count}", () => String(attendingCount)).replace("{total}", () => String(invite?.seats ?? 0));
+          const countCopy = attendingCount === 0
+            ? copy.copy.seatsNone
+            : copy.copy.seats.replace("{count}", () => String(attendingCount)).replace("{total}", () => String(invite?.seats ?? 0));
+          count.value = countCopy;
+          count.textContent = countCopy;
         };
         const clearGuestError = () => {
           root.querySelector<HTMLElement>("[data-rsvp-guest-error]")!.hidden = true;
@@ -402,7 +391,7 @@ const {
           const block = root.querySelector<HTMLElement>("[data-rsvp-after-party]")!;
           const list = root.querySelector<HTMLElement>("[data-rsvp-slipper-list]")!;
           const absent = root.querySelector<HTMLElement>("[data-rsvp-not-coming]")!;
-          const selectedSeats = attending ? seats.filter((seat) => seat.attending) : [];
+          const selectedSeats = seats.filter((seat) => seat.attending);
           const absentSeats = seats.filter((seat) => !seat.attending && seat.name.trim());
           block.hidden = !attending;
           list.replaceChildren();
@@ -436,7 +425,6 @@ const {
             label.className = "rsvp_eyebrow";
             label.textContent = copy.copy.sizeLabel;
             const select = document.createElement("select");
-            select.required = true;
             select.id = `rsvp-slipper-${index}`;
             select.setAttribute("aria-label", copy.copy.slipperFor.replace("{name}", () => seat.name));
             const placeholder = document.createElement("option");
@@ -458,19 +446,13 @@ const {
               });
               select.append(optgroup);
             }
-            const error = document.createElement("p");
-            error.className = "rsvp_error rsvp_slipper-error";
-            error.setAttribute("role", "alert");
-            error.hidden = true;
-            error.textContent = copy.copy.sizeError;
             select.addEventListener("change", () => {
               seat.slipperSize = select.value;
-              error.hidden = true;
               select.removeAttribute("aria-invalid");
             });
             label.htmlFor = select.id;
             control.append(label, select);
-            row.append(nameWrap, control, error);
+            row.append(nameWrap, control);
             list.append(row);
           });
         };
@@ -701,13 +683,11 @@ const {
                 const saved = savedBySeat.get(seat.seatId);
                 return saved
                   ? { seatId: seat.seatId, original: seat.invitedName, shownName: saved.shownName ?? seat.name, name: saved.name, attending: previous?.attending ? saved.attending : false, slipperSize: saved.slipperSize }
-                  : { seatId: seat.seatId, original: seat.invitedName, shownName: seat.name, name: seat.name ?? "", attending: false };
+                  : { seatId: seat.seatId, original: seat.invitedName, shownName: seat.name, name: seat.name ?? "", attending: previous === null && normalizeGuestName(seat.name ?? "") === normalizeGuestName(matchedName) };
               });
-              attending = previous?.attending ?? true;
+              attending = seats.some((seat) => seat.attending);
               root.querySelector("[data-rsvp-first-name]")!.textContent =
                 matchedName.split(" ")[0];
-              root.querySelector<HTMLInputElement>(`input[name="attending"][value="${attending ? "yes" : "no"}"]`)!.checked = true;
-              root.querySelector<HTMLElement>("[data-rsvp-guests]")!.hidden = !attending;
               renderSeats();
               root.dataset.rsvpToken = token;
               setStep("2");
@@ -728,22 +708,22 @@ const {
               findButton.removeAttribute("aria-busy");
             }
           });
-        root
-          .querySelector<HTMLFormElement>("[data-rsvp-attending]")!
-          .addEventListener("change", (event) => {
-            if ((event.target as HTMLInputElement).name === "attending") {
-              attending = (event.target as HTMLInputElement).value === "yes";
-              root.querySelector<HTMLElement>("[data-rsvp-guests]")!.hidden =
-                !attending;
-              clearGuestError();
-              if (attending) renderSeats();
-            }
+        root.querySelector<HTMLButtonElement>("[data-rsvp-none]")!.addEventListener("click", () => {
+          attending = false;
+          editingSeat = -1;
+          seats.forEach((seat) => {
+            seat.attending = false;
+            seat.slipperSize = undefined;
           });
+          clearGuestError();
+          renderSeats();
+        });
         root
           .querySelector<HTMLFormElement>("[data-rsvp-attending]")!
           .addEventListener("submit", (event) => {
             event.preventDefault();
-            if (attending && editingSeat >= 0) {
+            attending = seats.some((seat) => seat.attending);
+            if (editingSeat >= 0) {
               const index = editingSeat;
               const input = root.querySelector<HTMLInputElement>(`#rsvp-seat-name-${index}`);
               const message = input?.closest(".rsvp_seat-edit")?.querySelector<HTMLElement>(".rsvp_error");
@@ -758,14 +738,6 @@ const {
               clearGuestError();
               editingSeat = -1;
               renderSeats(index, "action");
-            }
-            if (attending && !seats.some((seat) => seat.attending)) {
-              const error = root.querySelector<HTMLElement>("[data-rsvp-guest-error]")!;
-              error.textContent = copy.copy.guestError;
-              error.hidden = false;
-              root.querySelector<HTMLElement>("[data-rsvp-guests]")!.classList.add("has-error");
-              root.querySelector<HTMLInputElement>("[data-rsvp-seat-toggle]")?.focus();
-              return;
             }
             const blankAttending = attending && seats.find((seat) => seat.attending && !seat.name.trim());
             if (blankAttending) {
@@ -822,16 +794,6 @@ const {
             email.removeAttribute("aria-invalid");
             email.removeAttribute("aria-describedby");
             error.hidden = true;
-            const missingSeat = attending ? seats.find((seat) => seat.attending && !seat.slipperSize) : undefined;
-            if (missingSeat) {
-              const selectedIndex = seats.filter((seat) => seat.attending).indexOf(missingSeat);
-              const select = root.querySelector<HTMLSelectElement>(`#rsvp-slipper-${selectedIndex}`)!;
-              const rowError = select.closest(".rsvp_after-party-row")?.querySelector<HTMLElement>(".rsvp_slipper-error");
-              select.setAttribute("aria-invalid", "true");
-              if (rowError) rowError.hidden = false;
-              select.focus();
-              return;
-            }
             const submit =
               root.querySelector<HTMLButtonElement>("[data-rsvp-submit]")!;
             const submitError = root.querySelector<HTMLElement>(
@@ -1245,7 +1207,6 @@ const {
     }
     .rsvp_after-party-control select:invalid { color: var(--_placeholder); }
     .rsvp_after-party-control select:focus-visible { outline: var(--focus-width) solid var(--dark-900); outline-offset: var(--focus-offset); }
-    .rsvp_after-party-row .rsvp_slipper-error { flex: 0 0 100%; margin: 0.375rem 0 0; }
     .rsvp_after-party-absent { margin: 0; padding-top: 0.75rem; color: var(--dark-900); font: var(--primary-regular) var(--text-small) / 1.429 var(--primary-family); }
     .rsvp_after-party-absent span { color: #4a5a85; }
     .rsvp_after-party-help { max-width: 25rem; margin: 0; padding-top: 0.25rem; color: #4a5a85; font: var(--primary-regular) var(--text-small) / 1.429 var(--primary-family); }
