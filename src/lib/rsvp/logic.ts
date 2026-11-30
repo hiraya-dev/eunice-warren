@@ -1,5 +1,5 @@
 import type { Invite, RsvpSeat } from "./store.ts";
-import { guestNameKey, guestNameBaseKey, guestSurnameKey, normalizeGuestName } from "./store.ts";
+import { guestNameKey, guestNameBaseKey, guestNameSuffixesCompatible, guestSurnameKey, normalizeGuestName } from "./store.ts";
 import { SLIPPER_SIZES } from "./slippers.ts";
 import { MAX_SEATS } from "./limits.ts";
 
@@ -51,6 +51,7 @@ export function findNearGuestName(
     for (const member of invite.members) {
       const normalized = guestNameBaseKey(member);
       if (duplicateNameSet.has(guestNameKey(member))) continue;
+      if (!guestNameSuffixesCompatible(query, member)) continue;
       const tokens = normalized.split(" ");
       if (wanted.at(-1) !== guestSurnameKey(member) || wanted.length > tokens.length) continue;
       const firstMatches = wanted[0] === tokens[0] ||

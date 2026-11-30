@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { getDb } from "../db/client.ts";
 import type { D1Database } from "../db/types.ts";
-import { fakeFixtures, guestNameKey } from "../rsvp/store.ts";
+import { fakeFixtures, guestNameKey, guestNameVariantMatches } from "../rsvp/store.ts";
 
 export interface SongInput { name: string; song: string; artist?: string; dedication?: string; spotifyTrackId?: string; coverUrl?: string }
 export interface SongStore { add(input: SongInput): Promise<void> }
@@ -35,7 +35,7 @@ export const createD1SongStore = (database: D1Database): SongStore => {
         where s.status = 'active' and h.status = 'active' and (s.kind = 'member' or s.name is not null)`);
       guest = guestSeats.some((seat) => {
         const row = seat as { invited_name?: string | null; name?: string | null };
-        return [row.invited_name, row.name].some((value) => value !== null && value !== undefined && guestNameKey(value) === nameKey);
+        return [row.invited_name, row.name].some((value) => value !== null && value !== undefined && guestNameVariantMatches(input.name, value));
       });
     }
     if (!guest) throw new SongGuestError();
@@ -56,13 +56,13 @@ export const createD1SongStore = (database: D1Database): SongStore => {
 };
 
 const fakeEntries: SongInput[] = [];
-export const createFakeSongStore = (): SongStore => {
+export const createFakeSongStore = (fixtureSource = fakeFixtures): SongStore => {
   return { async add(input) {
     if (input.song === "TEST TOTAL CAP") throw new SongCapError("song-total-cap");
     if (input.song === "TEST NAME CAP") throw new SongCapError("song-name-cap");
     if (input.song === "TEST RATE LIMIT") throw new SongRateLimitError();
-    const guest = fakeFixtures.some((fixture) => (fixture.seatList ?? []).some((seat) =>
-      [seat.invitedName, seat.name].some((value) => value && guestNameKey(value) === guestNameKey(input.name))));
+    const guest = fixtureSource.some((fixture) => (fixture.seatList ?? []).some((seat) =>
+      [seat.invitedName, seat.name].some((value) => value && guestNameVariantMatches(input.name, value))));
     if (!guest) throw new SongGuestError();
     if (fakeEntries.length >= 500) throw new SongCapError("song-total-cap");
     if (fakeEntries.filter((entry) => guestNameKey(entry.name) === guestNameKey(input.name)).length >= 20) throw new SongCapError("song-name-cap");

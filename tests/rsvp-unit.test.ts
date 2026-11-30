@@ -81,6 +81,10 @@ test("matches invited-name spelling variants without changing the display name",
   assert.equal(optionalSuffix && "matchedName" in optionalSuffix ? optionalSuffix.matchedName : null, "Jose Santos Jr.");
   const exactSuffix = lookupInvite("Jose Santos Jr", [invite("Jose Santos Jr.")]);
   assert.equal(exactSuffix && "matchedName" in exactSuffix ? exactSuffix.matchedName : null, "Jose Santos Jr.");
+  assert.equal(lookupInvite("Jose Santos Sr", [invite("Jose Santos Jr.")]), null);
+  assert.equal(lookupInvite("John Smith III", [invite("John Smith Jr.")]), null);
+  const suffixAdded = lookupInvite("Jose Santos Jr", [invite("Jose Santos")]);
+  assert.equal(suffixAdded && "matchedName" in suffixAdded ? suffixAdded.matchedName : null, "Jose Santos");
   assert.equal(lookupInvite("Jose Santos", [invite("Jose Santos", "one"), invite("Jose Santos", "two")]), null);
 });
 
@@ -112,6 +116,7 @@ test("finds only safe, unambiguous near guest names", async () => {
     "Maria Clara Santos",
   );
   assert.equal(findNearGuestName("Mateo Wrong", fakeFixtures), null);
+  assert.equal(findNearGuestName("Jose Santos Sr", [{ id: "jr", householdName: "Jr", ticketCode: "JR", members: ["Jose Santos Jr."], seats: 1 }]), null);
   assert.equal(findNearGuestName("Cruz", fakeFixtures), null);
   assert.equal(findNearGuestName("Mateo", fakeFixtures), null);
   assert.equal(findNearGuestName("M Cruz", fakeFixtures), null);

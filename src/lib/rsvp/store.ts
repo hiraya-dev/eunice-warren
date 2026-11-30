@@ -32,6 +32,18 @@ export const guestNameBaseKey = (value: string) => {
   const tokens = key.split(" ");
   return NAME_SUFFIXES.has(tokens.at(-1) ?? "") ? tokens.slice(0, -1).join(" ") : key;
 };
+export const guestNameSuffix = (value: string) => {
+  const suffix = guestNameKey(value).split(" ").at(-1) ?? "";
+  return NAME_SUFFIXES.has(suffix) ? suffix : null;
+};
+export const guestNameSuffixesCompatible = (left: string, right: string) => {
+  const leftSuffix = guestNameSuffix(left);
+  const rightSuffix = guestNameSuffix(right);
+  return !leftSuffix || !rightSuffix || leftSuffix === rightSuffix;
+};
+export const guestNameVariantMatches = (left: string, right: string) =>
+  guestNameKey(left) === guestNameKey(right) ||
+  (guestNameBaseKey(left) === guestNameBaseKey(right) && guestNameSuffixesCompatible(left, right));
 export const guestSurnameKey = (value: string) => guestNameBaseKey(value).split(" ").at(-1) ?? "";
 const makeInvite = (id: string, label: string, displayName: string, ticketCode: string, names: string[], total: number): FakeInvite => ({ id, label, householdName: displayName, ticketCode, seatList: [...names.map((name, index) => ({ seatId: index + 1, kind: "member" as const, invitedName: name, name })), ...Array.from({ length: total - names.length }, (_, index) => ({ seatId: names.length + index + 1, kind: "plus_one" as const, invitedName: null, name: null }))], members: names, seats: total });
 

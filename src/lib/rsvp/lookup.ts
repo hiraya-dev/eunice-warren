@@ -1,5 +1,5 @@
 import { findNearGuestName } from "./logic.ts";
-import { guestNameBaseKey, guestNameKey } from "./store.ts";
+import { guestNameKey, guestNameVariantMatches } from "./store.ts";
 import type { Invite, InviteLookup } from "./store.ts";
 
 export function lookupInvite(name: string, invites: Invite[]): InviteLookup {
@@ -31,7 +31,7 @@ export function lookupInvite(name: string, invites: Invite[]): InviteLookup {
   if (exact.length === 0) {
     const baseMatches = invites.flatMap((invite) =>
       invite.seatList
-        ?.filter((seat) => seat.kind === "member" && seat.invitedName && guestNameBaseKey(seat.invitedName) === guestNameBaseKey(name))
+        ?.filter((seat) => seat.kind === "member" && seat.invitedName && guestNameVariantMatches(name, seat.invitedName))
         .map((seat) => ({ invite, seat })) ?? [],
     );
     const baseHouseholds = [...new Set(baseMatches.map(({ invite }) => invite.id))];
