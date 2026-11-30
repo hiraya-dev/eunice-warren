@@ -549,7 +549,7 @@ Maintenance rules (`--check` enforces the mechanical ones):
 - **Guard:** none
 - **Paths:** `src/lib/admin/**`, `src/lib/rsvp/**`
 
-### L-079 — A loosened match rule says what stays rejected
+### L-080 — A loosened match rule says what stays rejected
 - **Date:** 2026-11-30
 - **Trigger:** #187 CHANGES_REQUIRED (name suffixes were made optional by stripping them from both sides, so "Jose Santos Sr" opened a lone "Jose Santos Jr." invite)
 - **Symptom:** a lookup made tolerant of a missing token also accepted a conflicting token, letting a guest land on someone else's invite.
