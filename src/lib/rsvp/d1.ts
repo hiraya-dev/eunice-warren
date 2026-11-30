@@ -1,10 +1,10 @@
-import { and, desc, eq, exists, inArray, sql, aliasedTable } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "../db/client.ts";
 import { inviteSeats, households, responseSeats, responses, seatAssignments } from "../db/schema.ts";
 import type { D1Database, D1PreparedStatement } from "../db/types.ts";
 import { lookupInvite } from "./lookup.ts";
 import type { Invite, InviteLookup, PreviousRsvp, RsvpStore, RsvpSubmission } from "./store.ts";
-import { normalizeGuestName } from "./store.ts";
+import { guestNameKey, guestSurnameKey } from "./store.ts";
 import { MAX_SEATS } from "./limits.ts";
 
 export class InviteChangedError extends Error {
@@ -99,42 +99,18 @@ export const createD1RsvpStore = (database: D1Database, queryCounter?: D1QueryCo
   };
   return {
     async findInvite(name, options): Promise<InviteLookup> {
-      const key = normalizeGuestName(name);
-      const matchedSeat = aliasedTable(inviteSeats, "matched_seat");
-      const exactRows = await db.select({ household: households, seat: inviteSeats }).from(inviteSeats)
+      const activeRows = await db.select({ household: households, seat: inviteSeats }).from(inviteSeats)
         .innerJoin(households, eq(inviteSeats.householdId, households.id))
-        .where(and(eq(households.status, "active"), eq(inviteSeats.status, "active"), exists(
-          db.select({ id: matchedSeat.id }).from(matchedSeat).where(and(
-            eq(matchedSeat.householdId, households.id),
-            eq(matchedSeat.status, "active"),
-            eq(matchedSeat.nameKey, key),
-          )),
-        )));
-      let candidates = groupedInvites(exactRows);
-      let matchedRows = exactRows;
+        .where(and(eq(households.status, "active"), eq(inviteSeats.status, "active")));
+      const candidates = groupedInvites(activeRows);
       let result = lookupInvite(name, candidates);
-      if (!result || !result.invite) {
-        const surname = key.split(" ").at(-1) ?? key;
-        const matchedSeat = aliasedTable(inviteSeats, "matched_surname_seat");
-        const nearRows = await db.select({ household: households, seat: inviteSeats }).from(inviteSeats)
-          .innerJoin(households, eq(inviteSeats.householdId, households.id))
-          .where(and(eq(households.status, "active"), eq(inviteSeats.status, "active"), exists(
-            db.select({ id: matchedSeat.id }).from(matchedSeat).where(and(
-              eq(matchedSeat.householdId, households.id),
-              eq(matchedSeat.status, "active"),
-              eq(matchedSeat.surnameKey, surname),
-            )),
-          )));
-        matchedRows = nearRows;
-        candidates = groupedInvites(nearRows);
-        result = lookupInvite(name, candidates);
-      }
       if (!result || !result.invite) return result;
-      const matchedRow = matchedRows.find((row) => row.household.ticketCode === result.invite?.ticketCode);
+      const matchedRow = activeRows.find((row) => row.household.ticketCode === result.invite?.ticketCode);
       if (!matchedRow || !result.invite) return null;
-      const activeRows = matchedRows.filter((row) => row.household.id === matchedRow.household.id);
-      const activeSeats = activeRows.map(({ seat }) => seat);
-      const invite = toInvite(matchedRow.household, activeSeats);
+      const activeSeats = activeRows
+        .filter((row) => row.household.id === matchedRow.household.id)
+        .map(({ seat }) => seat);
+      const invite = candidates.find((candidate) => candidate.ticketCode === matchedRow.household.ticketCode)!;
       return { invite, householdId: matchedRow.household.id, matchedName: result.matchedName, previous: options?.includePrevious === false ? null : await previousFor(db, matchedRow.household.id, activeSeats) };
     },
     findInviteByTicketCode,
@@ -223,9 +199,9 @@ export async function setInvitedName(database: D1Database, seatId: number, invit
   if (current.kind !== "member") return { blocked: "Only member seats have an invited name." };
   const old = current.invitedName;
   const clean = invitedName.trim();
-  const key = normalizeGuestName(clean);
+  const key = guestNameKey(clean);
   const now = new Date().toISOString();
-  await db.update(inviteSeats).set({ invitedName: clean, nameKey: key, surnameKey: key.split(" ").at(-1), name: current.name === old ? clean : current.name, ...actorValues(actor, now) }).where(eq(inviteSeats.id, seatId));
+  await db.update(inviteSeats).set({ invitedName: clean, nameKey: key, surnameKey: guestSurnameKey(clean), name: current.name === old ? clean : current.name, ...actorValues(actor, now) }).where(eq(inviteSeats.id, seatId));
   return { updated: true as const };
 }
 

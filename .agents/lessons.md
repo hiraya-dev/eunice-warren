@@ -467,6 +467,16 @@ Maintenance rules (`--check` enforces the mechanical ones):
 - **Guard:** none
 - **Paths:** `src/pages/admin/**`, `src/components/admin/**`, `src/styles/admin.css`
 
+### L-079 — A new early return in a form step must respect every answer
+- **Date:** 2026-11-30
+- **Trigger:** #186 CHANGES_REQUIRED (the step 2 Continue handler committed an open seat edit box before checking the answer; with "No" chosen and a blank plus-one box open, Continue returned with its message hidden, and the guest could not decline)
+- **Symptom:** a fix for one path (a typed name lost on Continue) blocked another path (declining) with no visible error.
+- **Root cause:** the new block ran ahead of the existing `attending` checks and read state (`editingSeat`) that the hidden guest list still held.
+- **Rule:** when adding a check or early return to an RSVP step handler, walk it once for each answer (Yes and No) and for state left behind by a hidden part of the form, and give each early return a visible message in the shown panel.
+- **Check:** a spec covers the new block with "No" chosen as well as "Yes".
+- **Guard:** none
+- **Paths:** `src/components/sections/Rsvp.astro`, `tests/rsvp*.spec.ts`
+
 ## Data and backend
 
 ### L-045 — External data the user owns is read-only
@@ -548,6 +558,16 @@ Maintenance rules (`--check` enforces the mechanical ones):
 - **Check:** for each `WHERE ... IS NULL` / `NOT EXISTS` condition on a batched conditional write, a test sets that column through the same save's input and expects the validation error with rows unchanged (`tests/admin-guests-write.test.ts` "D1 rejects a draft name on a seat removed by a multi-seat shrink").
 - **Guard:** none
 - **Paths:** `src/lib/admin/**`, `src/lib/rsvp/**`
+
+### L-080 — A loosened match rule says what stays rejected
+- **Date:** 2026-11-30
+- **Trigger:** #187 CHANGES_REQUIRED (name suffixes were made optional by stripping them from both sides, so "Jose Santos Sr" opened a lone "Jose Santos Jr." invite)
+- **Symptom:** a lookup made tolerant of a missing token also accepted a conflicting token, letting a guest land on someone else's invite.
+- **Root cause:** the criteria and brief listed the variants to accept but not the near-variants to reject, and the implementation normalised the token away on both sides instead of only where it was absent.
+- **Rule:** when criteria loosen a name or key match, write the reject cases next to the accept cases (a different suffix, a different particle, a different middle name) and brief one reject test per loosened rule. Prefer "absent on one side" over stripping from both sides.
+- **Check:** for each loosening rule in `guestNameKey`/`guestNameVariantMatches`, `tests/rsvp-unit.test.ts` holds a reject test that fails when the rule is applied symmetrically ("Jose Santos Sr" vs "Jose Santos Jr." returns null with no suggestion).
+- **Guard:** none
+- **Paths:** `src/lib/rsvp/**`, `src/lib/songs/**`
 
 ## CI scripts
 

@@ -75,10 +75,29 @@ test("D1 song store accepts active invited, RSVP, and named plus-one seats only"
   addHousehold(database, "archived", "archived"); addSeat(database, "archived", "member", "active", "Archived Guest", "Archived Guest");
   const store = createD1SongStore(database);
   await store.add({ name: "sofia  cruz", song: "Accepted" });
+  await store.add({ name: "Sofia-Cruz", song: "Variant" });
   await store.add({ name: "Jonas Ong", song: "Plus one" });
   for (const name of ["Unknown Guest", "Retired Guest", "Archived Guest"])
     await assert.rejects(() => store.add({ name, song: "Rejected" }), SongGuestError);
-  assert.equal(database.db.prepare("SELECT count(*) AS count FROM songs").get()?.count, 2);
+  assert.equal(database.db.prepare("SELECT count(*) AS count FROM songs").get()?.count, 3);
+  database.close();
+});
+
+test("D1 song store falls back to the invited name when the stored key is legacy", async () => {
+  const database = new SqliteD1(); database.applyMigration(); addHousehold(database, "legacy");
+  addSeat(database, "legacy", "member", "active", "Ma. Teresa Dela Cruz", "Ma. Teresa Dela Cruz");
+  database.db.prepare("UPDATE invite_seats SET name_key=? WHERE household_id=?").run("ma. teresa dela cruz", "legacy");
+  await createD1SongStore(database).add({ name: "Maria Teresa De La Cruz", song: "Legacy variant" });
+  assert.equal(database.db.prepare("SELECT count(*) AS count FROM songs").get()?.count, 1);
+  database.close();
+});
+
+test("D1 song store treats suffixes as optional but never swaps them", async () => {
+  const database = new SqliteD1(); database.applyMigration(); addHousehold(database, "suffixes");
+  addSeat(database, "suffixes", "member", "active", "Jose Santos Jr.", "Jose Santos Jr.");
+  const store = createD1SongStore(database);
+  await store.add({ name: "Jose Santos", song: "Accepted without suffix" });
+  await assert.rejects(() => store.add({ name: "Jose Santos Sr", song: "Rejected suffix swap" }), SongGuestError);
   database.close();
 });
 
@@ -86,6 +105,20 @@ test("fake song store rejects unknown names and accepts a fixture member", async
   const store = createFakeSongStore();
   await store.add({ name: fakeFixtures[0]!.members[0]!, song: "Fixture song" });
   await assert.rejects(() => store.add({ name: "Not on the list", song: "Rejected" }), SongGuestError);
+});
+
+test("fake song store treats suffixes as optional but never swaps them", async () => {
+  const store = createFakeSongStore([{
+    id: "suffixes",
+    label: "Suffixes_Test",
+    householdName: "Suffixes",
+    ticketCode: "SUFFIX",
+    members: ["Jose Santos Jr."],
+    seats: 1,
+    seatList: [{ seatId: 1, kind: "member", invitedName: "Jose Santos Jr.", name: "Jose Santos Jr." }],
+  }]);
+  await store.add({ name: "Jose Santos", song: "Accepted without suffix" });
+  await assert.rejects(() => store.add({ name: "Jose Santos Sr", song: "Rejected suffix swap" }), SongGuestError);
 });
 
 test("D1 song caps ignore removed rows", async () => {

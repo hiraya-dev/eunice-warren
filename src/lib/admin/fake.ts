@@ -17,7 +17,7 @@ import type {
   SaveHouseholdInput,
   SaveRsvpInput,
 } from "./store";
-import { normalizeGuestName } from "../rsvp/store.ts";
+import { guestNameKey, guestSurnameKey } from "../rsvp/store.ts";
 import { MAX_SEATS } from "../rsvp/limits.ts";
 import { SLIPPER_SIZES } from "../rsvp/slippers.ts";
 import { songKey } from "./presentation.ts";
@@ -854,10 +854,10 @@ export function createFakeAdminStore(options: { removedSongIds?: Set<number> } =
       }
       if (invitedChanged) {
         current.invitedName = invited;
-        const key = normalizeGuestName(invited!);
+        const key = guestNameKey(invited!);
         current.nameKey = key;
         current.surnameKey =
-          key.split(" ").at(-1) || null;
+          guestSurnameKey(invited!);
         current.updatedAt = now;
       }
     }
@@ -895,7 +895,7 @@ export function createFakeAdminStore(options: { removedSongIds?: Set<number> } =
             active.length
         ];
       const name = value?.name.trim() || null;
-      const key = name ? normalizeGuestName(name) : null;
+      const key = name ? guestNameKey(name) : null;
       row.seats.push(
         seat(
           slot,
@@ -908,7 +908,7 @@ export function createFakeAdminStore(options: { removedSongIds?: Set<number> } =
             namedByKind: name ? "host" : null,
             namedAt: name ? now : null,
             nameKey: key,
-            surnameKey: key ? key.split(" ").at(-1) : null,
+            surnameKey: name ? guestSurnameKey(name) : null,
             updatedAt: now,
           },
         ),
@@ -1052,14 +1052,14 @@ export function createFakeAdminStore(options: { removedSongIds?: Set<number> } =
       updatedAt: now,
       seats: Array.from({ length: seatCount }, (_, index) => {
         const clean = names[index] ?? null;
-        const key = clean ? normalizeGuestName(clean) : null;
+        const key = clean ? guestNameKey(clean) : null;
         return seat(index + 1, clean, clean, clean ? "member" : "plus_one", {
           state: clean ? undefined : "open",
           namedBy: clean ? actor : null,
           namedByKind: clean ? "host" : null,
           namedAt: clean ? now : null,
           nameKey: key,
-          surnameKey: key ? key.split(" ").at(-1) : null,
+          surnameKey: clean ? guestSurnameKey(clean) : null,
           updatedAt: now,
         });
       }),

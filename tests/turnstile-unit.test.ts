@@ -2,19 +2,19 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createTurnstileController } from "../src/scripts/turnstile.ts";
 
-type Callbacks = { callback: (token: string) => void; error: () => void; expired: () => void };
+type Callbacks = { callback: (token: string) => void; error: () => void; expired: () => void; timeout: () => void };
 const tick = () => new Promise<void>((resolve) => queueMicrotask(resolve));
 
 const setup = (withApi = true) => {
   let now = 1_000_000;
   const scripts: Array<{ onload?: () => void; onerror?: () => void }> = [];
-  const renders: Callbacks[] = [];
+  const renders: Array<Callbacks & { container: HTMLElement }> = [];
   const removed: Array<string | number | undefined> = [];
   const resets: Array<string | number | undefined> = [];
   let nextWidget = 1;
   const api = {
-    render: (_container: HTMLElement, options: Record<string, unknown>) => {
-      renders.push({ callback: options.callback as (token: string) => void, error: options["error-callback"] as () => void, expired: options["expired-callback"] as () => void });
+    render: (container: HTMLElement, options: Record<string, unknown>) => {
+      renders.push({ container, callback: options.callback as (token: string) => void, error: options["error-callback"] as () => void, expired: options["expired-callback"] as () => void, timeout: options["timeout-callback"] as () => void });
       return `widget-${nextWidget++}`;
     },
     execute: () => {},
@@ -63,6 +63,49 @@ test("consumes a prefetched token once, then resets the same widget for the next
     assert.equal(await fresh, "fresh");
     assert.equal(env.renders.length, 1);
     assert.deepEqual(env.resets, ["widget-1", "widget-1"]);
+  } finally { env.cleanup(); }
+});
+
+test("moves the widget to the container used for a later token request", async () => {
+  const env = setup();
+  try {
+    const controller = createTurnstileController(false);
+    const firstContainer = env.container;
+    const secondContainer = { replaceChildren: () => {} } as unknown as HTMLElement;
+    const first = controller.getToken(firstContainer);
+    await tick();
+    env.renders[0].callback("first");
+    assert.equal(await first, "first");
+    const second = controller.getToken(secondContainer);
+    await tick();
+    assert.equal(env.renders.length, 2);
+    assert.equal(env.renders[1].container, secondContainer);
+    assert.deepEqual(env.removed, ["widget-1"]);
+    env.renders[1].callback("second");
+    assert.equal(await second, "second");
+  } finally { env.cleanup(); }
+});
+
+test("rejects a token request when Turnstile times out", async () => {
+  const env = setup();
+  try {
+    const controller = createTurnstileController(false);
+    const pending = controller.getToken(env.container);
+    await tick();
+    env.renders[0].timeout();
+    await assert.rejects(pending, /Turnstile timed out/);
+  } finally { env.cleanup(); }
+});
+
+test("rejects a token request that Turnstile never answers", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const env = setup();
+  try {
+    const controller = createTurnstileController(false);
+    const pending = controller.getToken(env.container);
+    await tick();
+    t.mock.timers.tick(60_000);
+    await assert.rejects(pending, /Turnstile timed out/);
   } finally { env.cleanup(); }
 });
 
