@@ -65,4 +65,14 @@ test.describe("RSVP closed state", () => {
     await rsvp(page).locator("[data-rsvp-find] button[type='submit']").click();
     await expect(rsvp(page).locator("[data-rsvp-name-error]")).toBeVisible();
   });
+
+  test("stays closed when an edit is opened after the deadline passes", async ({ page }) => {
+    await openPage(page, "2026-12-14T23:00:00+08:00");
+    await expect(rsvp(page).locator("[data-rsvp-find]")).toBeVisible();
+    await page.clock.setFixedTime(new Date("2026-12-15T00:00:00+08:00"));
+    await page.evaluate(() => document.dispatchEvent(new CustomEvent("rsvp-ticket-edit")));
+    await expect(rsvp(page).locator("[data-rsvp-closed]")).toBeVisible();
+    await expect(rsvp(page).locator("[data-rsvp-panel='2']")).toBeHidden();
+    await expect(rsvp(page).locator("[data-rsvp-steps]")).toBeHidden();
+  });
 });

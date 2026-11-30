@@ -358,6 +358,7 @@ const {
           intro.textContent = copy.copy.intro.replace("{deadline}", () => deadline);
         };
         const setStep = (next: typeof step) => {
+          if (isClosed) return;
           step = next;
           if (next === "3") renderAfterParty();
           updateInvitation();
