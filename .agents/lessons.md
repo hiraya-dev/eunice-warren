@@ -539,6 +539,16 @@ Maintenance rules (`--check` enforces the mechanical ones):
 - **Guard:** none
 - **Paths:** `src/lib/admin/**`, `src/lib/rsvp/**`
 
+### L-079 — A loosened match rule says what stays rejected
+- **Date:** 2026-11-30
+- **Trigger:** #187 CHANGES_REQUIRED (name suffixes were made optional by stripping them from both sides, so "Jose Santos Sr" opened a lone "Jose Santos Jr." invite)
+- **Symptom:** a lookup made tolerant of a missing token also accepted a conflicting token, letting a guest land on someone else's invite.
+- **Root cause:** the criteria and brief listed the variants to accept but not the near-variants to reject, and the implementation normalised the token away on both sides instead of only where it was absent.
+- **Rule:** when criteria loosen a name or key match, write the reject cases next to the accept cases (a different suffix, a different particle, a different middle name) and brief one reject test per loosened rule. Prefer "absent on one side" over stripping from both sides.
+- **Check:** for each loosening rule in `guestNameKey`/`guestNameVariantMatches`, `tests/rsvp-unit.test.ts` holds a reject test that fails when the rule is applied symmetrically ("Jose Santos Sr" vs "Jose Santos Jr." returns null with no suggestion).
+- **Guard:** none
+- **Paths:** `src/lib/rsvp/**`, `src/lib/songs/**`
+
 ## CI scripts
 
 ### L-019 — Build a parser's test fixtures from the real output
