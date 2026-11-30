@@ -104,15 +104,15 @@ export async function verifyAccessJwt(
     let keys =
       jwksCache && jwksCache.expires > now ? jwksCache.keys : undefined;
     if (!keys) {
+      lastJwksFetchAt = now;
       keys = await fetchJwks(url);
       jwksCache = { keys, expires: now + 300 };
-      lastJwksFetchAt = now;
     }
     let jwk = keys[header.kid];
     if (!jwk && (lastJwksFetchAt === undefined || now - lastJwksFetchAt > 60)) {
+      lastJwksFetchAt = now;
       keys = await fetchJwks(url);
       jwksCache = { keys, expires: now + 300 };
-      lastJwksFetchAt = now;
       jwk = keys[header.kid];
     }
     if (!jwk) return null;

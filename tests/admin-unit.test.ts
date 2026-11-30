@@ -440,6 +440,71 @@ test("throttles unknown key refetches for 60 seconds", async () => {
   assert.equal(fetches, 1);
 });
 
+test("throttles a rejected unknown-key refetch after a warm cache", async () => {
+  resetJwksCacheForTests();
+  const made = await token();
+  const parts = made.token.split(".");
+  const known = made.token;
+  const unknownTokens = ["random-1", "random-2", "random-3"].map(
+    (kid) => `${encode({ alg: "RS256", kid })}.${parts[1]}.${parts[2]}`,
+  );
+  let now = 1000;
+  let fetches = 0;
+  const dependencies = {
+    fetchJwks: async () => {
+      fetches += 1;
+      if (fetches > 1) throw new Error("jwks");
+      return made.keys;
+    },
+    now: () => now,
+  };
+  assert.ok(await verifyAccessJwt(known, config, dependencies));
+  now = 1061;
+  assert.deepEqual(
+    await Promise.all(
+      unknownTokens.map((unknown) =>
+        verifyAccessJwt(unknown, config, dependencies),
+      ),
+    ),
+    [null, null, null],
+  );
+  assert.equal(fetches, 2);
+});
+
+test("throttles concurrent unknown-key refetches after the throttle window", async () => {
+  resetJwksCacheForTests();
+  const made = await token();
+  const parts = made.token.split(".");
+  const unknownTokens = ["random-1", "random-2", "random-3"].map(
+    (kid) => `${encode({ alg: "RS256", kid })}.${parts[1]}.${parts[2]}`,
+  );
+  let now = 1000;
+  let fetches = 0;
+  let releaseFetch!: () => void;
+  const slowFetch = new Promise<void>((resolve) => {
+    releaseFetch = resolve;
+  });
+  const dependencies = {
+    fetchJwks: async () => {
+      fetches += 1;
+      if (fetches > 1) await slowFetch;
+      return made.keys;
+    },
+    now: () => now,
+  };
+  assert.ok(await verifyAccessJwt(made.token, config, dependencies));
+  now = 1061;
+  const results = Promise.all(
+    unknownTokens.map((unknown) =>
+      verifyAccessJwt(unknown, config, dependencies),
+    ),
+  );
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.equal(fetches, 2);
+  releaseFetch();
+  assert.deepEqual(await results, [null, null, null]);
+});
+
 test("refetches after 60 seconds so a rotated key verifies", async () => {
   resetJwksCacheForTests();
   const first = await token();
