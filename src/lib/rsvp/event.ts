@@ -7,6 +7,8 @@ export const RSVP_EVENT = {
   location: "Our Lady of the Most Holy Rosary Parish in Boracay",
 } as const;
 
+export const RSVP_EVENT_STAMP = "20261202T000000Z";
+
 const SEAT_WORDS = [
   "Zero",
   "One",
@@ -50,7 +52,8 @@ export const calendarIcs = () =>
     "PRODID:-//Warren & Eunice//Wedding//EN",
     "BEGIN:VEVENT",
     "UID:eunice-warren-wedding-20270114@eunice-warren",
-    `DTSTAMP:${icsDate(RSVP_EVENT.start)}`,
+    "SEQUENCE:0",
+    `DTSTAMP:${RSVP_EVENT_STAMP}`,
     `DTSTART:${icsDate(RSVP_EVENT.start)}`,
     `DTEND:${icsDate(RSVP_EVENT.end)}`,
     "SUMMARY:Warren & Eunice's wedding",

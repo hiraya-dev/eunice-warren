@@ -50,6 +50,9 @@ test("builds ticket data and an RFC 5545 calendar event", () => {
   const ics = calendarIcs();
   assert.match(ics, /BEGIN:VCALENDAR\r\n/);
   assert.match(ics, /DTSTART:20270114T070000Z\r\n/);
+  const stamp = ics.match(/DTSTAMP:(\d{8}T\d{6}Z)\r\n/)?.[1];
+  assert.ok(stamp && stamp < "20270114T070000Z");
+  assert.match(ics, /SEQUENCE:0\r\n/);
   assert.match(ics, new RegExp(`LOCATION:${RSVP_EVENT.location}`));
 });
 
