@@ -5,7 +5,8 @@ export interface InviteSeat { seatId: number; kind: "member" | "plus_one"; invit
 export interface Invite { id?: string; householdName: string; ticketCode: string; seatList?: InviteSeat[]; members: string[]; seats: number }
 export interface FakeInvite extends Invite { id: string; label: string }
 export interface RsvpSeat { seatId?: number; original?: string | null; shownName?: string | null; name: string; attending: boolean; slipperSize?: string }
-export interface PreviousRsvp { attending: boolean; seats: RsvpSeat[] }
+export interface PreviousRsvpSeat extends RsvpSeat { answered: boolean }
+export interface PreviousRsvp { attending: boolean; seats: PreviousRsvpSeat[]; lastUpdate: { by: string; at: string; source: "guest" | "host" }; note: string | null }
 export interface RsvpSubmission { inviteId: string; name: string; attending: boolean; guests: number; seats: RsvpSeat[]; email: string; note?: string }
 export type InviteLookup = { invite: Invite; householdId: string; matchedName: string; previous: PreviousRsvp | null } | { invite: null; suggestion?: string } | null;
 export interface RsvpStore { findInvite(name: string, options?: { includePrevious?: boolean }): Promise<InviteLookup>; findInviteByTicketCode?(ticketCode: string, name: string): Promise<InviteLookup>; submit(submission: RsvpSubmission): Promise<void> }
@@ -53,6 +54,7 @@ export const fakeFixtures: FakeInvite[] = [
   makeInvite("cruz", "Cruz_Batangas", "Cruz Family", "CRUZAA", ["Mateo Cruz", "Sofía Cruz", "Remedios Cruz"], 4),
   makeInvite("garcia", "Garcia_Manila", "Garcia Family", "GARCAA", ["Paolo Garcia", "Bea Garcia"], 3),
   makeInvite("lim", "Lim_Quezon", "Lim Family", "LIMDEC", ["Nora Lim", "Theo Lim"], 3),
+  makeInvite("solo-persist-test", "Solo_Persist_Test", "Iris Solo", "SOLO01", ["Iris Solo"], 1),
   makeInvite("toledo", "Toledo_Sabang", "Toledo Family", "T2EDOS", ["Luna Toledo"], 2),
   makeInvite("teachaburanatapaporn", "Teachaburanatapaporn_Test", "Teachaburanatapaporn Family", "TEACH1", ["Lea Teachaburanatapaporn"], 12),
   makeInvite("long-display", "Longdisplay_Test", "Verylongteachaburanatapaporn Family!!!!!", "LONG40", ["Nia Longsample"], 1),
@@ -121,9 +123,15 @@ export const createFakeRsvpStore = (fixtureSource: FakeInvite[] = fakeFixtures):
         const shown = seat.shownName ?? current.name ?? "";
         if (seat.name.trim() && seat.name !== shown) names.set(seat.seatId!, seat.name);
       }
-      if (fixture.id === "garcia" || fixture.id === "lim") {
+      if (fixture.id === "garcia" || fixture.id === "lim" || fixture.id === "solo-persist-test") {
         seatNames.set(fixture.id, names);
-        previousByInvite.set(fixture.id, { attending: submission.attending, seats: submission.seats.map((item) => ({ ...item })) });
+        const prior = previousByInvite.get(fixture.id);
+        previousByInvite.set(fixture.id, {
+          attending: submission.attending,
+          seats: submission.seats.map((item) => ({ ...item, answered: true })),
+          lastUpdate: { by: submission.name, at: new Date().toISOString(), source: "guest" },
+          note: submission.note?.trim() ? submission.note : prior?.note ?? null,
+        });
       }
     },
   };

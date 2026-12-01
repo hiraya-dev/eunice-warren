@@ -14,6 +14,7 @@ lookup keys.
 
 The token signs the six-character `ticket_code`, not the host-only household ID.
 Find returns only the display name, active seat count, ticket code and seat list;
+when a prior response exists it also returns that response's respondent name (empty for host edits) and date, and nothing else;
 email, notes, labels and IDs stay server-side. Submissions include stable
 `seatId` values and are rejected if the active invite changed. The response,
 response seats and any nonblank guest name write-back are sent in one D1 batch.

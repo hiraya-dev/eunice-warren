@@ -1,5 +1,5 @@
 import { RSVP_NOTIFY_FROM, SITE_URL } from "../../site-consts.ts";
-import type { RsvpSubmission } from "./store.ts";
+import type { PreviousRsvp, RsvpSubmission } from "./store.ts";
 
 export interface SendEmailAddress {
   email: string;
@@ -25,6 +25,7 @@ export interface RsvpNotificationData {
   respondentName: string;
   isUpdate: boolean;
   submission: RsvpSubmission;
+  previous: PreviousRsvp | null;
 }
 
 export interface RsvpNotificationEnvironment {
@@ -92,6 +93,29 @@ const seatName = (seat: RsvpSubmission["seats"][number]) =>
 const seatStatus = (attending: boolean) =>
   attending ? "Attending" : "Declined";
 
+export interface RsvpDiff { lines: string[] }
+
+export const diffRsvp = (previous: PreviousRsvp, submission: RsvpSubmission): RsvpDiff => {
+  const lines: string[] = [];
+  for (const [index, seat] of submission.seats.entries()) {
+    const prior = previous.seats.find((candidate) => candidate.seatId === seat.seatId);
+    if (!prior || !prior.answered) {
+      lines.push(`New seat since last RSVP: ${seatName(seat)}, ${seat.attending ? "attending" : "not coming"}`);
+      continue;
+    }
+    const beforeAttending = previous.attending ? prior.attending : false;
+    if (beforeAttending !== seat.attending) lines.push(`${seatName(seat)}: now ${seat.attending ? "attending" : "not coming"}`);
+    const oldName = prior.name || prior.original || "Open seat";
+    if (prior.name !== seat.name && seat.name.trim()) lines.push(`Seat ${index + 1} renamed: ${oldName} → ${seat.name}`);
+    const oldSlipper = prior.slipperSize ?? "";
+    const newSlipper = seat.slipperSize ?? "";
+    if (oldSlipper !== newSlipper) lines.push(`${seatName(seat)} slippers: ${oldSlipper || "none"} → ${newSlipper || "none"}`);
+  }
+  const note = submission.note?.trim() ?? "";
+  if (note && note !== (previous.note ?? "")) lines.push("Note changed");
+  return { lines };
+};
+
 export const buildRsvpNotification = (
   data: RsvpNotificationData,
 ): SendEmailMessage => {
@@ -102,11 +126,16 @@ export const buildRsvpNotification = (
     return `- ${seatName(seat)} — ${seatStatus(seat.attending)}${size}`;
   });
   const note = data.submission.note ? `\nNote: ${data.submission.note}` : "";
+  const diff = data.previous ? diffRsvp(data.previous, data.submission).lines : [];
+  const changes = data.previous
+    ? [`Changes:`, `Updated by ${data.respondentName} (previously ${data.previous.lastUpdate.source === "host" ? "Warren & Eunice, dashboard edit" : data.previous.lastUpdate.by})`, ...(diff.length ? diff : ["No changes."])]
+    : [];
   const text = [
     `Household: ${data.householdName}`,
     `Overall: ${seatStatus(data.submission.attending)}`,
     "Seats:",
     ...seats,
+    ...changes,
     note.trimStart(),
     `Guest email: ${data.submission.email}`,
     `Respondent: ${data.respondentName}`,
@@ -125,11 +154,15 @@ export const buildRsvpNotification = (
   const htmlNote = data.submission.note
     ? `<p><strong>Note:</strong> ${escapeHtml(data.submission.note)}</p>`
     : "";
+  const htmlChanges = data.previous
+    ? `<p><strong>Changes:</strong></p><ul>${[`Updated by ${data.respondentName} (previously ${data.previous.lastUpdate.source === "host" ? "Warren & Eunice, dashboard edit" : data.previous.lastUpdate.by})`, ...(diff.length ? diff : ["No changes."])].map((line) => `<li>${escapeHtml(line)}</li>`).join("")}</ul>`
+    : "";
   const html = [
     `<div style="font-family:Arial,sans-serif;line-height:1.5;color:#2f2925">`,
     `<p><strong>Household:</strong> ${escapeHtml(data.householdName)}</p>`,
     `<p><strong>Overall:</strong> ${seatStatus(data.submission.attending)}</p>`,
     `<p><strong>Seats:</strong></p><ul>${htmlSeats}</ul>`,
+    htmlChanges,
     htmlNote,
     `<p><strong>Guest email:</strong> ${escapeHtml(data.submission.email)}</p>`,
     `<p><strong>Respondent:</strong> ${escapeHtml(data.respondentName)}</p>`,
