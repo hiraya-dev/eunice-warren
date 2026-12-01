@@ -780,3 +780,13 @@ Maintenance rules (`--check` enforces the mechanical ones):
 - **Check:** for each action schema the form submits, list its fields; a spec covers one non-name input error and asserts the name copy is not shown (`tests/rsvp.spec.ts` "uses neutral copy for a non-name RSVP input error").
 - **Guard:** none
 - **Paths:** `src/components/**`, `src/content/**`
+
+### L-084 — Run every shell command a skill tells an agent to run
+- **Date:** 2026-12-01
+- **Trigger:** #194 CHANGES_REQUIRED (the `gallery-sync` folder `find` used `-maxdepth 3` and no leading `.` on `shortcut-targets-by-id`, so it could never match)
+- **Symptom:** a new skill shipped a lookup command that always returned nothing; only the conversion step had been run.
+- **Root cause:** the author tested the step they thought was risky and wrote the rest from memory of the path layout.
+- **Rule:** before opening a workflow PR, run every command the skill or doc tells an agent to run, on the real target, and say in the PR body which ones ran.
+- **Check:** the PR body lists each command in the skill's code blocks as run, with its result.
+- **Guard:** none
+- **Paths:** `.agents/skills/**`
