@@ -257,6 +257,7 @@ const {
   import { actions, isInputError } from "astro:actions";
   import type { Invite } from "@/lib/rsvp/store";
   import { normalizeGuestName } from "@/lib/rsvp/store";
+  import { lastUpdatedText } from "@/lib/rsvp/last-updated";
   import { SLIPPER_SIZES } from "@/lib/rsvp/slippers";
   import { createTurnstileController, isFakeTurnstileMode } from "@/scripts/turnstile";
   import { getGuest, setGuest } from "@/lib/guest";
@@ -400,19 +401,7 @@ const {
             clearLastUpdated();
             return;
           }
-          const firstWord = lastUpdate.by.trim().split(/\s+/)[0] ?? "";
-          const ambiguous = (invite?.seatList ?? []).some((seat) => {
-            const name = seat.name ?? seat.invitedName ?? "";
-            return name.trim().split(/\s+/)[0]?.toLocaleLowerCase() === firstWord.toLocaleLowerCase() && name !== lastUpdate!.by;
-          });
-          const name = ambiguous ? lastUpdate.by : firstWord;
-          const date = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "Asia/Manila" }).format(new Date(lastUpdate.at));
-          const key = lastUpdate.byHosts
-            ? copy.copy.lastUpdatedHosts
-            : normalizeGuestName(lastUpdate.by) === normalizeGuestName(matchedName)
-              ? copy.copy.lastUpdatedSelf
-              : copy.copy.lastUpdatedOther;
-          message.textContent = key.replace("{name}", () => name).replace("{date}", () => date);
+          message.textContent = lastUpdatedText(lastUpdate, matchedName, invite?.seatList ?? [], copy.copy);
           message.hidden = false;
         };
         const renderAfterParty = () => {
@@ -936,6 +925,8 @@ const {
             setConfirmationCopy(attending);
             submit.disabled = false;
             submit.removeAttribute("aria-busy");
+            lastUpdate = { by: matchedName, at: new Date().toISOString(), byHosts: false };
+            renderLastUpdated();
             setStep("sent");
             if (attending && invite) {
               document.dispatchEvent(

@@ -137,6 +137,17 @@ test("diffs named and open-seat renames, but ignores a blank submitted name", ()
   assert.deepEqual(blank.lines, []);
 });
 
+test("uses a member seat's invited name as the rename baseline", () => {
+  const prior = previous({
+    seats: [{ seatId: 1, original: "Ana Reyes", shownName: "", name: "", attending: true, answered: true }],
+  });
+  const lines = diffRsvp(prior, {
+    ...data(true).submission,
+    seats: [{ seatId: 1, name: "Ana R. Reyes", shownName: "", attending: true }],
+  }).lines;
+  assert.deepEqual(lines, ["Seat 1 renamed: Ana Reyes → Ana R. Reyes"]);
+});
+
 test("diffs slipper changes, including cleared and added sizes", () => {
   const base = { seatId: 1, original: "Ada Fiction", shownName: "Ada Fiction", name: "Ada Fiction", attending: true, answered: true };
   assert.deepEqual(diffRsvp(previous({ seats: [{ ...base, slipperSize: "W 7" }] }), { ...data(true).submission, seats: [{ ...base, slipperSize: "M 9" }] }).lines, ["Ada Fiction slippers: W 7 → M 9"]);

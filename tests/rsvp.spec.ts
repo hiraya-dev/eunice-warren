@@ -319,6 +319,9 @@ test.describe("RSVP section", () => {
       await rsvp(page).getByRole("button", { name: /Send RSVP/ }).click();
       await expect(page.locator("#rsvp-ticket-modal")).toBeVisible({ timeout: 15_000 });
       await page.keyboard.press("Escape");
+      await rsvp(page).locator("[data-rsvp-edit]").click();
+      await expect(rsvp(page).locator("[data-rsvp-last-updated]")).toBeVisible();
+      await rsvp(page).locator("[data-rsvp-back]").click();
       await page.reload();
       await rsvp(page).locator("[data-rsvp-name]").fill("Paolo Garcia");
       await rsvp(page).getByRole("button", { name: /Find my invite/ }).click();

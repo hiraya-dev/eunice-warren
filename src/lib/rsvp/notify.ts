@@ -105,7 +105,7 @@ export const diffRsvp = (previous: PreviousRsvp, submission: RsvpSubmission): Rs
     }
     const beforeAttending = previous.attending ? prior.attending : false;
     if (beforeAttending !== seat.attending) lines.push(`${seatName(seat)}: now ${seat.attending ? "attending" : "not coming"}`);
-    const oldName = prior.name || "Open seat";
+    const oldName = prior.name || prior.original || "Open seat";
     if (prior.name !== seat.name && seat.name.trim()) lines.push(`Seat ${index + 1} renamed: ${oldName} → ${seat.name}`);
     const oldSlipper = prior.slipperSize ?? "";
     const newSlipper = seat.slipperSize ?? "";

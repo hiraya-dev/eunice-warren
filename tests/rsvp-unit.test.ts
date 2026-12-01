@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   isWithinRateLimit,
   isRsvpActionClosed,
@@ -17,6 +18,7 @@ import { createFakeRsvpStore, fakeFixtures } from "../src/lib/rsvp/store.ts";
 import { SLIPPER_SIZES } from "../src/lib/rsvp/slippers.ts";
 import { rsvpSubmitInput } from "../src/lib/rsvp/input.ts";
 import { MAX_SEATS } from "../src/lib/rsvp/limits.ts";
+import { lastUpdatedText } from "../src/lib/rsvp/last-updated.ts";
 import { buildFindActionResponse, runGreetAction } from "../src/lib/guest-actions.ts";
 import type { PreviousRsvp } from "../src/lib/rsvp/store.ts";
 import {
@@ -31,6 +33,10 @@ import {
   ticketNames,
   ticketReference,
 } from "../src/lib/rsvp/event.ts";
+
+const rsvpContent = JSON.parse(
+  readFileSync(new URL("../src/content/rsvp/rsvp.json", import.meta.url), "utf8"),
+) as { copy: { lastUpdatedOther: string; lastUpdatedSelf: string; lastUpdatedHosts: string } };
 
 test("builds ticket data and an RFC 5545 calendar event", () => {
   assert.equal(seatWord(2), "Two");
@@ -311,6 +317,59 @@ test("find payload exposes only the safe previous RSVP shape", async () => {
   assert.deepEqual(Object.keys(result.previous.lastUpdate), ["by", "at", "byHosts"]);
   assert.equal(JSON.stringify(result).includes("private"), false);
   assert.equal("answered" in result.previous.seats[0], false);
+});
+
+test("renders the hosts last-updated copy", () => {
+  assert.equal(
+    lastUpdatedText(
+      { by: "", at: "2026-11-20T00:00:00.000Z", byHosts: true },
+      "Mateo Cruz",
+      [{ invitedName: "Mateo Cruz", name: "Mateo Cruz" }],
+      rsvpContent.copy,
+    ),
+    "Warren & Eunice last updated your RSVP on Nov 20. Change anything below.",
+  );
+});
+
+test("renders self copy after normalized name matching", () => {
+  assert.equal(
+    lastUpdatedText(
+      { by: "Sofía Cruz", at: "2026-11-20T00:00:00.000Z", byHosts: false },
+      "Sofia Cruz",
+      [{ invitedName: "Sofía Cruz", name: "Sofía Cruz" }],
+      rsvpContent.copy,
+    ),
+    "You last updated your RSVP on Nov 20. Change anything below.",
+  );
+});
+
+test("uses another seat's first word to choose the full other name", () => {
+  const copy = rsvpContent.copy;
+  assert.equal(
+    lastUpdatedText(
+      { by: "Jose Santos Sr", at: "2026-11-20T00:00:00.000Z", byHosts: false },
+      "Ana Reyes",
+      [{ invitedName: "Jose Santos Sr", name: "Jose Santos Sr" }, { invitedName: "Jose Santos Jr", name: "Jose Santos Jr" }],
+      copy,
+    ),
+    "Jose Santos Sr last updated your RSVP on Nov 20. Change anything below.",
+  );
+  assert.equal(
+    lastUpdatedText(
+      { by: "Paolo Garcia", at: "2026-11-20T00:00:00.000Z", byHosts: false },
+      "Ana Reyes",
+      [{ invitedName: "Paolo Garcia", name: "Paolo Garcia" }, { invitedName: "Bea Garcia", name: "Bea Garcia" }],
+      copy,
+    ),
+    "Paolo last updated your RSVP on Nov 20. Change anything below.",
+  );
+});
+
+test("formats last-updated dates in Manila time", () => {
+  const copy = rsvpContent.copy;
+  const seats = [{ invitedName: "Paolo Garcia", name: "Paolo Garcia" }];
+  assert.match(lastUpdatedText({ by: "Paolo Garcia", at: "2026-11-20T17:00:00.000Z", byHosts: false }, "Paolo Garcia", seats, copy), /on Nov 21\./);
+  assert.match(lastUpdatedText({ by: "Paolo Garcia", at: "2026-11-20T15:00:00.000Z", byHosts: false }, "Paolo Garcia", seats, copy), /on Nov 20\./);
 });
 
 test("find payload marks host and guest previous updates distinctly", async () => {
