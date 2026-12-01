@@ -280,6 +280,40 @@ test("RSVP submit input rejects seat arrays outside one through MAX_SEATS", () =
   assert.equal(rsvpSubmitInput.safeParse({ ...payload, seats: Array.from({ length: MAX_SEATS + 1 }, (_, index) => ({ seatId: index + 1, name: "", attending: false })) }).success, false);
 });
 
+test("RSVP submit input enforces token and shown-name length limits", () => {
+  const baseline = {
+    token: "token",
+    name: "Fictional Guest",
+    attending: true,
+    seats: [{ seatId: 1, shownName: "Guest", name: "Guest", attending: true, slipperSize: "W 7" }],
+    email: "fictional@example.com",
+    turnstileToken: "turnstile",
+  };
+  assert.equal(rsvpSubmitInput.safeParse({ ...baseline, token: "x".repeat(513) }).success, false);
+  assert.equal(rsvpSubmitInput.safeParse({ ...baseline, token: "x".repeat(512) }).success, true);
+  assert.equal(rsvpSubmitInput.safeParse({ ...baseline, seats: [{ ...baseline.seats[0], shownName: "x".repeat(201) }] }).success, false);
+  assert.equal(rsvpSubmitInput.safeParse({ ...baseline, seats: [{ ...baseline.seats[0], shownName: "x".repeat(200) }] }).success, true);
+  assert.equal(rsvpSubmitInput.safeParse({ ...baseline, seats: [{ ...baseline.seats[0], shownName: null }] }).success, true);
+});
+
+test("RSVP submit input accepts valid and unknown short slipper sizes within the length limit", () => {
+  const baseline = {
+    token: "token",
+    name: "Fictional Guest",
+    attending: true,
+    seats: [{ seatId: 1, shownName: "Guest", name: "Guest", attending: true, slipperSize: "W 7" }],
+    email: "fictional@example.com",
+    turnstileToken: "turnstile",
+  };
+  assert.equal(rsvpSubmitInput.safeParse({ ...baseline, seats: [{ ...baseline.seats[0], slipperSize: "x".repeat(21) }] }).success, false);
+  for (const slipperSize of SLIPPER_SIZES) {
+    assert.equal(rsvpSubmitInput.safeParse({ ...baseline, seats: [{ ...baseline.seats[0], slipperSize }] }).success, true);
+  }
+  assert.equal(rsvpSubmitInput.safeParse({ ...baseline, seats: [{ ...baseline.seats[0], slipperSize: "" }] }).success, true);
+  assert.equal(rsvpSubmitInput.safeParse({ ...baseline, seats: [{ ...baseline.seats[0], slipperSize: undefined }] }).success, true);
+  assert.equal(rsvpSubmitInput.safeParse({ ...baseline, seats: [{ ...baseline.seats[0], slipperSize: "W 99" }] }).success, true);
+});
+
 test("keeps the deadline boundary exact", () => {
   assert.equal(
     new Date("2026-12-14T23:59:59+08:00").getTime(),
