@@ -18,8 +18,8 @@ not through the Google Drive connector (its download returns base64 into the
 context, too large for phone photos).
 
 ```sh
-find ~/Library/CloudStorage -maxdepth 3 -type d \
-  -path '*shortcut-targets-by-id/1lTu9eJWLcG2mm-eAT7aU65axREdhX-aX/*' -print -quit
+find ~/Library/CloudStorage -maxdepth 4 -type d \
+  -path '*/.shortcut-targets-by-id/1lTu9eJWLcG2mm-eAT7aU65axREdhX-aX/*' | head -1
 ```
 
 Nothing found → ask the user to open Drive for Desktop, or to use "Add
@@ -37,11 +37,12 @@ rule and sort the differences:
 | --- | --- |
 | `.heic`, `.jpg`, `.jpeg` with no repo match | add |
 | `.mov`, `.mp4` and other video | skip |
-| a name ending in `(1)`, `(2)` | skip; it is a duplicate upload |
+| a name ending in a space and `(1)`, `(2)` | skip; it is a duplicate upload |
 | `.png` (screenshots, generated art) | skip unless the user names it |
 | a repo `.jpg` with no Drive match (`heart-hands-edit.jpg`) | keep |
 
-Show the user the add list, with counts for each skip reason, before
+A trailing `_1` or `_2` (`20251011_182625_2.jpeg`) is a burst shot, not a
+duplicate; map it like any other name. Show the user the add list, with counts for each skip reason, before
 converting. Nothing to add → say so and stop; there is no PR.
 
 ## 3. Convert
@@ -49,8 +50,9 @@ converting. Nothing to add → say so and stop; there is no PR.
 `sips` decodes HEIC but leaves the rotation as an EXIF flag, so the site would
 read a portrait photo as landscape. Decode with `sips`, then let `sharp` (in
 `node_modules`) bake the rotation in, cap the long edge at 1600 px and strip
-EXIF, which drops the location. Write the full-size JPG to the scratchpad,
-never into the repo.
+EXIF, which drops the location. Per photo, `SRC` is the Drive file, `NAME` its
+mapped repo name without `.jpg`, and `TMP` the scratchpad; the full-size JPG
+never goes into the repo.
 
 ```sh
 sips -s format jpeg "$SRC" --out "$TMP/full.jpg"
