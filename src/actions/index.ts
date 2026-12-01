@@ -18,12 +18,12 @@ import { scheduleRsvpNotification } from "@/lib/rsvp/notify";
 import { logRsvpFindTiming, rsvpFindOutcome } from "@/lib/rsvp/timing";
 import type { D1QueryCounter } from "@/lib/rsvp/d1";
 import type { RsvpFindOutcome } from "@/lib/rsvp/timing";
+import { readStoreName } from "@/lib/store-name";
 
 const TEST_SECRET = "local-rsvp-token-secret";
 const stripControls = (value: string) => value.replace(/[\u0000-\u001f\u007f]/g, "").trim();
 const envRecord = env as unknown as Record<string, unknown>;
-const storeName =
-  typeof envRecord.RSVP_STORE === "string" ? envRecord.RSVP_STORE : "d1";
+const storeName = readStoreName(envRecord.RSVP_STORE);
 let selectedStore: RsvpStore | undefined;
 const getStore = (queryCounter?: D1QueryCounter) => {
   if (storeName !== "fake") return createD1RsvpStore(envRecord.DB as D1Database, queryCounter);
@@ -95,6 +95,7 @@ async function guard(
         withinLimit = await isWithinRateLimit(
           envRecord[limiterName] as RateLimiter | undefined,
           context.request.headers.get("CF-Connecting-IP") ?? "unknown",
+          { name: limiterName, storeName },
         );
     } finally {
       if (timing) timing.rateLimitMs = applyRateLimit ? performance.now() - rateLimitStarted : 0;
@@ -175,6 +176,7 @@ export const server = {
       handler: async (input, context) => {
         closed("submit");
         await guard(input.turnstileToken, context, true, "RSVP_SUBMIT_LIMITER");
+        if (!tokenSecret) fail();
         try {
           return await runSubmitAction(getStore(), input, tokenSecret, (data) => {
             const locals = context.locals as typeof context.locals & {

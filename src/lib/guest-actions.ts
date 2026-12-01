@@ -122,6 +122,7 @@ export async function runSubmitAction(
   tokenSecret: string,
   onSuccess?: (data: RsvpNotificationData) => void,
 ) {
+  if (!tokenSecret) throw new GuestActionFailure("INTERNAL_SERVER_ERROR", generic);
   const tokenData = await verifyRsvpToken(input.token, tokenSecret);
   if (!tokenData) throw new GuestActionFailure("UNAUTHORIZED", generic);
   try {

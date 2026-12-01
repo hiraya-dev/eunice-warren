@@ -98,15 +98,26 @@ export interface SubmissionProblem {
 }
 
 export type RateLimiter = {
-  limit: (options: { key: string }) => Promise<{ success: boolean }>;
+  limit?: (options: { key: string }) => Promise<{ success: boolean }>;
 };
 
 export async function isWithinRateLimit(
   limiter: RateLimiter | undefined,
   key: string,
+  options: { name?: string; storeName?: "fake" | "d1" } = {},
 ) {
-  if (!limiter?.limit) return true;
-  return (await limiter.limit({ key })).success;
+  const name = options.name ?? "unknown";
+  if (!limiter?.limit) {
+    if (options.storeName !== "fake")
+      console.error("rate_limiter_missing", name);
+    return true;
+  }
+  try {
+    return (await limiter.limit({ key })).success;
+  } catch (error) {
+    console.error("rate_limiter_error", name, error instanceof Error ? error.name : typeof error);
+    return true;
+  }
 }
 
 export async function signRsvpToken(
