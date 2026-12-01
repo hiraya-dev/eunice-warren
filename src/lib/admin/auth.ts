@@ -1,4 +1,5 @@
 import type { D1Database } from "../db/types";
+import { readStoreName } from "../store-name.ts";
 
 export interface AdminHost {
   email: string;
@@ -152,7 +153,7 @@ export async function authenticateAdmin(
   env: Env,
   dependencies: AuthDependencies = {},
 ): Promise<{ host?: AdminHost; reason?: "not-host" | "forbidden" }> {
-  const store = text(env, "RSVP_STORE");
+  const store = readStoreName(env.RSVP_STORE);
   const token = request.headers.get("Cf-Access-Jwt-Assertion")?.trim();
   const domain = text(env, "ACCESS_TEAM_DOMAIN");
   const aud = text(env, "ACCESS_AUD");

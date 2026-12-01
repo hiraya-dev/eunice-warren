@@ -9,6 +9,6 @@ export async function GET({ request }: { request: Request }) {
     SONG_SEARCH_LIMITER: envRecord.SONG_SEARCH_LIMITER as RateLimiter | undefined,
     SPOTIFY_CLIENT_ID: typeof envRecord.SPOTIFY_CLIENT_ID === "string" ? envRecord.SPOTIFY_CLIENT_ID : undefined,
     SPOTIFY_CLIENT_SECRET: typeof envRecord.SPOTIFY_CLIENT_SECRET === "string" ? envRecord.SPOTIFY_CLIENT_SECRET : undefined,
-    RSVP_STORE: typeof envRecord.RSVP_STORE === "string" ? envRecord.RSVP_STORE : undefined,
+    RSVP_STORE: envRecord.RSVP_STORE,
   });
 }
