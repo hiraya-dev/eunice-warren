@@ -781,7 +781,17 @@ Maintenance rules (`--check` enforces the mechanical ones):
 - **Guard:** none
 - **Paths:** `src/components/**`, `src/content/**`
 
-### L-084 — State a step shows must refresh when the guest returns to it
+### L-084 — Run every shell command a skill tells an agent to run
+- **Date:** 2026-12-01
+- **Trigger:** #194 CHANGES_REQUIRED (the `gallery-sync` folder `find` used `-maxdepth 3` and no leading `.` on `shortcut-targets-by-id`, so it could never match)
+- **Symptom:** a new skill shipped a lookup command that always returned nothing; only the conversion step had been run.
+- **Root cause:** the author tested the step they thought was risky and wrote the rest from memory of the path layout.
+- **Rule:** before opening a workflow PR, run every command the skill or doc tells an agent to run, on the real target, and say in the PR body which ones ran.
+- **Check:** the PR body lists each command in the skill's code blocks as run, with its result.
+- **Guard:** none
+- **Paths:** `.agents/skills/**`
+
+### L-085 — State a step shows must refresh when the guest returns to it
 - **Date:** 2026-12-01
 - **Trigger:** #193 CHANGES_REQUIRED (the RSVP "last updated" line was set only at lookup, so Edit after sending showed the old name and date, and a first-time sender saw no line)
 - **Symptom:** a panel reopened from a later step showed data from before the guest's own save.
