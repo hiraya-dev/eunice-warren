@@ -51,6 +51,7 @@ import {
   fakeAdminResponses,
 } from "../src/lib/admin/fake.ts";
 import { StaleHouseholdError } from "../src/lib/admin/store.ts";
+import { readStoreName } from "../src/lib/store-name.ts";
 
 test("drawer rename details preserve attribution when names contain commas", () => {
   assert.equal(
@@ -626,6 +627,13 @@ test("fake mode uses sample host when Access config is unset", async () => {
     ).host?.sample,
     true,
   );
+});
+
+test("trimmed fake mode keeps admin auth and store selection aligned", async () => {
+  assert.equal(readStoreName("fake "), "fake");
+  assert.equal((await authenticateAdmin(new Request("https://example.test/admin"), { RSVP_STORE: "fake " })).host?.sample, true);
+  const database = new Proxy({}, { get() { throw new Error("DB touched"); } });
+  await selectAdminStore("fake ", database as never).getOverview();
 });
 
 test("fake mode uses the real host when a valid token and Access config are present", async () => {

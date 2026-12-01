@@ -14,9 +14,10 @@ import {
   fakeRemovedSongsSetCookie,
   parseFakeRemovedSongIds,
 } from "@/lib/admin/song-cookie";
+import { readStoreName } from "@/lib/store-name";
 export const prerender = false;
 const host = Astro.locals.adminHost!;
-const storeName = (env as Record<string, unknown>).RSVP_STORE;
+const storeName = readStoreName((env as Record<string, unknown>).RSVP_STORE);
 const removedSongIds = storeName === "fake"
   ? parseFakeRemovedSongIds(Astro.request.headers.get("cookie"))
   : new Set<number>();

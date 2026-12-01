@@ -8,7 +8,7 @@ import {
   scheduleRsvpNotification,
   sendRsvpNotification,
 } from "../src/lib/rsvp/notify.ts";
-import { runSubmitAction } from "../src/lib/guest-actions.ts";
+import { GuestActionFailure, runSubmitAction } from "../src/lib/guest-actions.ts";
 import { signRsvpToken } from "../src/lib/rsvp/logic.ts";
 import type {
   RsvpNotificationData,
@@ -390,4 +390,18 @@ test("a failed submit never calls the sender", async () => {
     }),
   );
   assert.equal(sends, 0);
+});
+
+test("a submit without a token secret fails before touching the store", async () => {
+  let calls = 0;
+  const store: RsvpStore = {
+    findInvite: async () => { calls += 1; return null; },
+    findInviteByTicketCode: async () => { calls += 1; return null; },
+    submit: async () => { calls += 1; },
+  };
+  await assert.rejects(
+    () => runSubmitAction(store, { ...submitInput, token: "invalid" }, ""),
+    (error: unknown) => error instanceof GuestActionFailure && error.code === "INTERNAL_SERVER_ERROR" && error.message === "Something went wrong. Please try again.",
+  );
+  assert.equal(calls, 0);
 });

@@ -11,8 +11,9 @@ import {
 export const prerender = false;
 import type { AdminOverview } from "@/lib/admin/store";
 import { parseFakeRemovedSongIds } from "@/lib/admin/song-cookie";
+import { readStoreName } from "@/lib/store-name";
 const host = Astro.locals.adminHost!;
-const storeName = (env as Record<string, unknown>).RSVP_STORE;
+const storeName = readStoreName((env as Record<string, unknown>).RSVP_STORE);
 const store = selectAdminStore(storeName, (env as Record<string, unknown>).DB as never, {
   removedSongIds: storeName === "fake" ? parseFakeRemovedSongIds(Astro.request.headers.get("cookie")) : undefined,
 });

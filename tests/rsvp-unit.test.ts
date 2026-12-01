@@ -12,6 +12,7 @@ import {
   validateSubmissionProblems,
   verifyRsvpToken,
 } from "../src/lib/rsvp/logic.ts";
+import { readStoreName } from "../src/lib/store-name.ts";
 import { guestNameKey, normalizeGuestName } from "../src/lib/rsvp/store.ts";
 import { lookupInvite } from "../src/lib/rsvp/lookup.ts";
 import { createFakeRsvpStore, fakeFixtures } from "../src/lib/rsvp/store.ts";
@@ -520,4 +521,31 @@ test("calls the rate limiter with an options object, as Cloudflare requires", as
   assert.equal(await isWithinRateLimit(limiter, "203.0.113.7"), false);
   assert.deepEqual(calls[0], { key: "203.0.113.7" });
   assert.equal(await isWithinRateLimit(undefined, "203.0.113.7"), true);
+});
+
+test("normalizes the RSVP store name", () => {
+  for (const value of ["fake", " fake ", "fake\n"]) assert.equal(readStoreName(value), "fake");
+  for (const value of ["d1", undefined, "", "Fake", 1]) assert.equal(readStoreName(value), "d1");
+});
+
+test("fails open and logs when a real rate limiter is missing or errors", async () => {
+  const logs: unknown[][] = [];
+  const original = console.error;
+  console.error = (...args: unknown[]) => logs.push(args);
+  try {
+    assert.equal(await isWithinRateLimit(undefined, "key", { name: "RSVP_LIMITER", storeName: "d1" }), true);
+    assert.equal(logs.length, 1);
+    assert.equal(logs[0]?.[0], "rate_limiter_missing");
+    assert.equal(logs[0]?.[1], "RSVP_LIMITER");
+    logs.length = 0;
+    assert.equal(await isWithinRateLimit({ limit: async () => { throw new Error("binding failed"); } }, "key", { name: "RSVP_LIMITER", storeName: "d1" }), true);
+    assert.equal(logs[0]?.[0], "rate_limiter_error");
+    assert.equal(logs[0]?.[1], "RSVP_LIMITER");
+    assert.equal(await isWithinRateLimit(undefined, "key", { name: "RSVP_LIMITER", storeName: "fake" }), true);
+    assert.equal(logs.length, 1);
+    assert.equal(await isWithinRateLimit({ limit: async () => ({ success: false }) }, "key", { name: "RSVP_LIMITER", storeName: "d1" }), false);
+    assert.equal(await isWithinRateLimit({ limit: async () => ({ success: true }) }, "key", { name: "RSVP_LIMITER", storeName: "d1" }), true);
+  } finally {
+    console.error = original;
+  }
 });
