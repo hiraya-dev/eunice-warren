@@ -541,8 +541,13 @@ test("fails open and logs when a real rate limiter is missing or errors", async 
     assert.equal(await isWithinRateLimit({ limit: async () => { throw new Error("binding failed"); } }, "key", { name: "RSVP_LIMITER", storeName: "d1" }), true);
     assert.equal(logs[0]?.[0], "rate_limiter_error");
     assert.equal(logs[0]?.[1], "RSVP_LIMITER");
-    assert.equal(await isWithinRateLimit(undefined, "key", { name: "RSVP_LIMITER", storeName: "fake" }), true);
+    logs.length = 0;
+    assert.equal(await isWithinRateLimit({ limit: async () => { throw new Error("invalid key 203.0.113.7"); } }, "203.0.113.7", { name: "RSVP_LIMITER", storeName: "d1" }), true);
     assert.equal(logs.length, 1);
+    assert.ok(logs[0]?.every((part) => !String(part).includes("203.0.113.7")));
+    logs.length = 0;
+    assert.equal(await isWithinRateLimit(undefined, "key", { name: "RSVP_LIMITER", storeName: "fake" }), true);
+    assert.equal(logs.length, 0);
     assert.equal(await isWithinRateLimit({ limit: async () => ({ success: false }) }, "key", { name: "RSVP_LIMITER", storeName: "d1" }), false);
     assert.equal(await isWithinRateLimit({ limit: async () => ({ success: true }) }, "key", { name: "RSVP_LIMITER", storeName: "d1" }), true);
   } finally {

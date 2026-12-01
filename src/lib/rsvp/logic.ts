@@ -115,7 +115,7 @@ export async function isWithinRateLimit(
   try {
     return (await limiter.limit({ key })).success;
   } catch (error) {
-    console.error("rate_limiter_error", name, error instanceof Error ? error.message : String(error));
+    console.error("rate_limiter_error", name, error instanceof Error ? error.name : typeof error);
     return true;
   }
 }
