@@ -4,9 +4,10 @@ import AdminLayout from "@/layouts/AdminLayout.astro";
 import { mostCommonCaption, pairsCaption } from "@/lib/admin/presentation";
 import { selectAdminStore, type AdminSlipperOrder } from "@/lib/admin/store";
 import { parseFakeRemovedSongIds } from "@/lib/admin/song-cookie";
+import { readStoreName } from "@/lib/store-name";
 export const prerender = false;
 const host = Astro.locals.adminHost!;
-const storeName = (env as Record<string, unknown>).RSVP_STORE;
+const storeName = readStoreName((env as Record<string, unknown>).RSVP_STORE);
 const store = selectAdminStore(
   storeName,
   (env as Record<string, unknown>).DB as never,

@@ -589,6 +589,16 @@ Maintenance rules (`--check` enforces the mechanical ones):
 - **Guard:** none
 - **Paths:** `src/lib/**`, `src/pages/api/**`, `src/actions/**`
 
+### L-086 — An error log never carries the thrown message from a call that saw guest data
+- **Date:** 2026-12-01
+- **Trigger:** PR #198, CHANGES_REQUIRED (pr-reviewer and the Codex second opinion)
+- **Symptom:** the new `rate_limiter_error` log printed `error.message` from the limiter, so an error that echoed its key would write the guest's IP to Workers logs.
+- **Root cause:** the brief said "do not log the IP or key" but only covered the arguments the code passes, not the text a thrown error carries.
+- **Rule:** when a log must exclude guest data (IP, name, token), log a fixed marker, the binding or step name, and at most `error.name`; never `error.message`, `String(error)` or the error object from a call that received that data. A brief that forbids logging a value names this case and asks for a test that throws an error containing the value.
+- **Check:** `tests/rsvp-unit.test.ts` "fails open and logs when a real rate limiter is missing or errors" throws `new Error("invalid key 203.0.113.7")` and asserts no logged argument contains the IP.
+- **Guard:** none
+- **Paths:** `src/lib/**`, `src/actions/**`, `src/pages/api/**`
+
 ## CI scripts
 
 ### L-019 — Build a parser's test fixtures from the real output

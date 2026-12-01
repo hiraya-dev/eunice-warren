@@ -1,4 +1,5 @@
 import type { D1Database } from "../db/types";
+import { readStoreName } from "../store-name.ts";
 import { createD1AdminStore } from "./d1.ts";
 import { createFakeAdminStore } from "./fake.ts";
 
@@ -257,7 +258,7 @@ export function selectAdminStore(
   database: D1Database | undefined,
   options: AdminStoreOptions = {},
 ): AdminStore {
-  return storeName === "fake"
+  return readStoreName(storeName) === "fake"
     ? createFakeAdminStore(options)
     : createD1AdminStore(database as D1Database);
 }

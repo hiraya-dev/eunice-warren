@@ -1,5 +1,6 @@
 import { RSVP_NOTIFY_FROM, SITE_URL } from "../../site-consts.ts";
 import type { PreviousRsvp, RsvpSubmission } from "./store.ts";
+import { readStoreName } from "../store-name.ts";
 
 export interface SendEmailAddress {
   email: string;
@@ -66,7 +67,7 @@ export const getRsvpNotificationConfig = (
 ) => {
   const to = parseNotifyTo(environment.NOTIFY_TO);
   const binding = asBinding(environment.RSVP_EMAIL);
-  if (environment.RSVP_STORE === "fake" || !to.length || !binding) return null;
+  if (readStoreName(environment.RSVP_STORE) === "fake" || !to.length || !binding) return null;
   return { binding, to };
 };
 
