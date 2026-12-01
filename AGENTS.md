@@ -66,6 +66,8 @@ any scripts they need.
 - `lumos-upgrade-version` — upgrade Lumos without losing customizations.
 - `delete-comment` — sort and delete code comments one area at a time, move
   decisions into ADRs, and lower the comment baseline (ADR 0002).
+- `gallery-sync` — add new photos from the couple's shared Drive folder to the
+  gallery canvas, on request only.
 
 `.agents/skills/` is the source of truth. Claude Code loads the same skills from
 relative symlinks in `.claude/skills/`. For each new skill, add
