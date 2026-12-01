@@ -8,5 +8,3 @@ Clean-up to finish before the site launches. Tick each item in the PR that does 
       (2026-11-24). The Google Sheet
       itself and the `GOOGLE_SERVICE_ACCOUNT_JSON` / `GOOGLE_SHEET_ID` secrets are
       the user's to retire; never delete or clear anything on the Sheet.
-- [ ] Set `SITE_INDEXABLE` in `src/consts.ts` to `true`, only when the user says to
-      launch.

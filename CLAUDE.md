@@ -162,7 +162,8 @@ or change Workers routes, settings or secrets unless asked.
 
 - Previews run the fake store (`wrangler.jsonc` `previews`), so a reviewer can try
   the RSVP and song forms there. Never submit any of them on production.
-- `SITE_INDEXABLE` in `src/consts.ts` stays `false` until the user says to launch.
+- `SITE_INDEXABLE` in `src/consts.ts` stays `false` for good: a private RSVP site,
+  launched by sending guests the link (user, 2026-12-01).
 
 ## Skills
 
