@@ -212,7 +212,7 @@ Where the diff reaches them:
   duplicate initialization
 - accessibility — semantics, focus, contrast, `prefers-reduced-motion`
 - performance — image handling, shipped JS, layout shift
-- metadata, and `SITE_INDEXABLE` staying `false` until the user launches
+- metadata, and `SITE_INDEXABLE` staying `false` (private site, never indexed)
 - guest data: no real guest names or contact details in the repository or the
   client bundle; the RSVP and song paths keep the fake store outside
   production
