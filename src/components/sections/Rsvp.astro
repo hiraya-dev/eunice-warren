@@ -132,6 +132,7 @@ const {
                 <h3 tabindex="-1" data-rsvp-heading>
                   {copy.greetingBefore} <span data-rsvp-first-name></span>{copy.greetingAfter}
                 </h3>
+                <p class="rsvp_help rsvp_last-updated" data-rsvp-last-updated hidden></p>
                 <fieldset class="rsvp_guest-list" data-rsvp-guests>
                   <legend class="rsvp_guest-list-header"><span class="rsvp_guest-list-wide">{copy.guestsWide}</span><span class="rsvp_guest-list-narrow" aria-hidden="true">{copy.guestsNarrow}</span><output data-rsvp-count aria-live="polite"></output></legend>
                   <div data-rsvp-seat-list></div>
@@ -287,6 +288,7 @@ const {
         let invite: Invite | null = null;
         let matchedName = "";
         let suggestion = "";
+        let lastUpdate: { by: string; at: string; byHosts: boolean } | null = null;
         type Seat = { seatId: number; original: string | null; shownName?: string | null; name: string; attending: boolean; slipperSize?: string };
         let attending = true;
         let seats: Seat[] = [];
@@ -386,6 +388,32 @@ const {
         const clearGuestError = () => {
           root.querySelector<HTMLElement>("[data-rsvp-guest-error]")!.hidden = true;
           root.querySelector<HTMLElement>("[data-rsvp-guests]")!.classList.remove("has-error");
+        };
+        const clearLastUpdated = () => {
+          const message = root.querySelector<HTMLElement>("[data-rsvp-last-updated]")!;
+          message.hidden = true;
+          message.textContent = "";
+        };
+        const renderLastUpdated = () => {
+          const message = root.querySelector<HTMLElement>("[data-rsvp-last-updated]")!;
+          if (!lastUpdate || (invite?.seats ?? 0) <= 1) {
+            clearLastUpdated();
+            return;
+          }
+          const firstWord = lastUpdate.by.trim().split(/\s+/)[0] ?? "";
+          const ambiguous = (invite?.seatList ?? []).some((seat) => {
+            const name = seat.name ?? seat.invitedName ?? "";
+            return name.trim().split(/\s+/)[0]?.toLocaleLowerCase() === firstWord.toLocaleLowerCase() && name !== lastUpdate!.by;
+          });
+          const name = ambiguous ? lastUpdate.by : firstWord;
+          const date = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "Asia/Manila" }).format(new Date(lastUpdate.at));
+          const key = lastUpdate.byHosts
+            ? copy.copy.lastUpdatedHosts
+            : normalizeGuestName(lastUpdate.by) === normalizeGuestName(matchedName)
+              ? copy.copy.lastUpdatedSelf
+              : copy.copy.lastUpdatedOther;
+          message.textContent = key.replace("{name}", () => name).replace("{date}", () => date);
+          message.hidden = false;
         };
         const renderAfterParty = () => {
           const block = root.querySelector<HTMLElement>("[data-rsvp-after-party]")!;
@@ -603,6 +631,7 @@ const {
           .querySelector<HTMLFormElement>("[data-rsvp-find]")!
           .addEventListener("submit", async (event) => {
             event.preventDefault();
+            clearLastUpdated();
             const error = root.querySelector<HTMLElement>(
               "[data-rsvp-name-error]",
             )!;
@@ -677,6 +706,7 @@ const {
               });
               const token = result.data.token;
               const previous = result.data.previous;
+              lastUpdate = previous?.lastUpdate ?? null;
               const savedBySeat = new Map((previous?.seats ?? []).map((seat) => [seat.seatId, seat]));
               seats = (invite.seatList ?? invite.members.map((member, index) => ({ seatId: index + 1, kind: "member" as const, invitedName: member, name: member }))).map((seat): Seat => {
                 const saved = savedBySeat.get(seat.seatId);
@@ -688,6 +718,7 @@ const {
               root.querySelector("[data-rsvp-first-name]")!.textContent =
                 matchedName.split(" ")[0];
               renderSeats();
+              renderLastUpdated();
               root.dataset.rsvpToken = token;
               setStep("2");
             } catch (caught) {
@@ -767,6 +798,7 @@ const {
         root
           .querySelector<HTMLButtonElement>("[data-rsvp-back]")!
           .addEventListener("click", () => {
+            clearLastUpdated();
             setStep("1");
           });
         root

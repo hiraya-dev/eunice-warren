@@ -323,12 +323,37 @@ test.describe("RSVP section", () => {
       await rsvp(page).locator("[data-rsvp-name]").fill("Paolo Garcia");
       await rsvp(page).getByRole("button", { name: /Find my invite/ }).click();
       await expect(rsvp(page).locator("#rsvp-seat-2")).toBeChecked({ timeout: 15_000 });
+      await expect(rsvp(page).locator("[data-rsvp-last-updated]")).toBeVisible();
+      await rsvp(page).locator("[data-rsvp-back]").click();
+      await expect(rsvp(page).locator("[data-rsvp-last-updated]")).toBeHidden();
+      await rsvp(page).locator("[data-rsvp-name]").fill("Paolo Garcia");
+      await rsvp(page).getByRole("button", { name: /Find my invite/ }).click();
+      await expect(rsvp(page).locator("#rsvp-seat-2")).toBeChecked({ timeout: 15_000 });
       await expect(rsvp(page).locator("[data-rsvp-guests]")).toContainText(uniqueName);
       await rsvp(page).getByRole("button", { name: /Continue/ }).click();
       await expect(rsvp(page).locator("[data-rsvp-slipper-list] select").nth(2)).toHaveValue("W 7");
     });
     await expect(rsvp(page).locator("#rsvp-email")).toHaveValue("");
     await expect(rsvp(page).locator("#rsvp-note")).toHaveValue("");
+  });
+
+  test("keeps the last-updated line hidden for a single-seat invite", { tag: ["@single"] }, async ({ page }) => {
+    await rsvp(page).locator("[data-rsvp-name]").fill("Iris Solo");
+    await rsvp(page).getByRole("button", { name: /Find my invite/ }).click();
+    await expect(rsvp(page).locator("[data-rsvp-panel='2']")).toBeVisible();
+    const seat = rsvp(page).locator("#rsvp-seat-0");
+    if (!(await seat.isChecked())) await seat.check();
+    await rsvp(page).getByRole("button", { name: /Continue/ }).click();
+    await rsvp(page).locator("#rsvp-email").fill("iris@example.com");
+    await rsvp(page).getByRole("button", { name: /Send RSVP/ }).click();
+    await expect(rsvp(page).locator("[data-rsvp-panel='sent']")).toBeVisible();
+    await page.reload();
+    await rsvp(page).scrollIntoViewIfNeeded();
+    await reveal(rsvp(page).locator("[data-rsvp-name]"));
+    await rsvp(page).locator("[data-rsvp-name]").fill("Iris Solo");
+    await rsvp(page).getByRole("button", { name: /Find my invite/ }).click();
+    await expect(rsvp(page).locator("[data-rsvp-panel='2']")).toBeVisible();
+    await expect(rsvp(page).locator("[data-rsvp-last-updated]")).toBeHidden();
   });
 
   test("requires a valid email and keeps the guest checklist", { tag: ["@single"] }, async ({

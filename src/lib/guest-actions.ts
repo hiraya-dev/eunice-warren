@@ -45,6 +45,17 @@ export async function buildFindActionResponse(result: InviteLookup, tokenSecret:
   } finally {
     if (timing) timing.signMs = performance.now() - signStarted;
   }
+  const previous = result.previous
+    ? {
+        attending: result.previous.attending,
+        lastUpdate: {
+          by: result.previous.lastUpdate.source === "host" ? "" : result.previous.lastUpdate.by,
+          at: result.previous.lastUpdate.at,
+          byHosts: result.previous.lastUpdate.source === "host",
+        },
+        seats: result.previous.seats.map(({ seatId, original, shownName, name, attending, slipperSize }) => ({ attending, name, original, seatId, shownName, slipperSize })),
+      }
+    : null;
   return {
     invite: {
       householdName: result.invite.householdName,
@@ -54,7 +65,7 @@ export async function buildFindActionResponse(result: InviteLookup, tokenSecret:
       seats: result.invite.seats,
     },
     matchedName: result.matchedName,
-    previous: result.previous,
+    previous,
     token,
   };
 }
@@ -145,6 +156,7 @@ export async function runSubmitAction(
       householdName: result.invite.householdName,
       respondentName: result.matchedName,
       isUpdate: result.previous !== null,
+      previous: result.previous,
       submission,
     });
     return { ok: true as const };

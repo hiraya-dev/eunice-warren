@@ -17,7 +17,8 @@ import { createFakeRsvpStore, fakeFixtures } from "../src/lib/rsvp/store.ts";
 import { SLIPPER_SIZES } from "../src/lib/rsvp/slippers.ts";
 import { rsvpSubmitInput } from "../src/lib/rsvp/input.ts";
 import { MAX_SEATS } from "../src/lib/rsvp/limits.ts";
-import { runGreetAction } from "../src/lib/guest-actions.ts";
+import { buildFindActionResponse, runGreetAction } from "../src/lib/guest-actions.ts";
+import type { PreviousRsvp } from "../src/lib/rsvp/store.ts";
 import {
   buildResponseRow,
   createSheetsRsvpStore,
@@ -295,6 +296,38 @@ test("keeps guest greeting available after the RSVP deadline", async () => {
   });
 });
 
+test("find payload exposes only the safe previous RSVP shape", async () => {
+  const invite = fakeFixtures.find((candidate) => candidate.id === "cruz")!;
+  const previous: PreviousRsvp = {
+    attending: true,
+    lastUpdate: { by: "Luna Cruz", at: "2026-11-20T00:00:00.000Z", source: "guest" },
+    note: "private",
+    seats: [{ seatId: 1, original: "Mateo Cruz", shownName: "Mateo Cruz", name: "Mateo Cruz", attending: true, slipperSize: "W 7", answered: true }],
+  };
+  const result = await buildFindActionResponse({ invite, householdId: invite.id, matchedName: "Mateo Cruz", previous }, "secret", 2_000);
+  assert(result.previous);
+  assert.deepEqual(Object.keys(result.previous), ["attending", "lastUpdate", "seats"]);
+  assert.deepEqual(Object.keys(result.previous.seats[0]), ["attending", "name", "original", "seatId", "shownName", "slipperSize"]);
+  assert.deepEqual(Object.keys(result.previous.lastUpdate), ["by", "at", "byHosts"]);
+  assert.equal(JSON.stringify(result).includes("private"), false);
+  assert.equal("answered" in result.previous.seats[0], false);
+});
+
+test("find payload marks host and guest previous updates distinctly", async () => {
+  const invite = fakeFixtures.find((candidate) => candidate.id === "cruz")!;
+  const base = { attending: true, seats: [], note: null };
+  const host = await buildFindActionResponse({ invite, householdId: invite.id, matchedName: "Mateo Cruz", previous: { ...base, lastUpdate: { by: "Dashboard editor", at: "2026-11-20T00:00:00.000Z", source: "host" } } }, "secret", 2_000);
+  const guest = await buildFindActionResponse({ invite, householdId: invite.id, matchedName: "Mateo Cruz", previous: { ...base, lastUpdate: { by: "Luna Cruz", at: "2026-11-20T00:00:00.000Z", source: "guest" } } }, "secret", 2_000);
+  assert.deepEqual(host.previous?.lastUpdate, { by: "", at: "2026-11-20T00:00:00.000Z", byHosts: true });
+  assert.deepEqual(guest.previous?.lastUpdate, { by: "Luna Cruz", at: "2026-11-20T00:00:00.000Z", byHosts: false });
+});
+
+test("find payload keeps a missing previous response as null", async () => {
+  const invite = fakeFixtures.find((candidate) => candidate.id === "cruz")!;
+  const result = await buildFindActionResponse({ invite, householdId: invite.id, matchedName: "Mateo Cruz", previous: null }, "secret", 2_000);
+  assert.equal(result.previous, null);
+});
+
 test("parses guest rows and detects duplicate ids and names", () => {
   const result = parseGuestRows([
     ["santos", "Santos Family", "Liza Santos", ""],
@@ -343,7 +376,7 @@ test("parses current and legacy previous response rows", () => {
   assert.equal(current?.previous.seats[1].attending, true);
   assert.equal(current?.previous.seats[0].slipperSize, "M 9");
   assert.equal(current?.previous.seats[1].slipperSize, "W 7");
-  assert.deepEqual(Object.keys(current?.previous ?? {}).sort(), ["attending", "seats"]);
+  assert.deepEqual(Object.keys(current?.previous ?? {}).sort(), ["attending", "lastUpdate", "note", "seats"]);
   const legacy = parsePreviousResponseRow([
     "2026-01-01T00:00:00.000Z", "cruz", "Mateo Cruz", "yes", "1", "a@example.com", "", "",
   ], invite);

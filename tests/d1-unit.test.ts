@@ -70,10 +70,25 @@ test("D1 lookup returns only the public invite shape and restores previous value
   database.db.exec(`INSERT INTO invite_seats (household_id,kind,slot,status,invited_name,name_key,surname_key,name,created_at,updated_at) VALUES ('toledo','plus_one',4,'active',NULL,NULL,NULL,NULL,'${now}','${now}')`);
   const previous = await createD1RsvpStore(database).findInvite("Mara Toledo");
   assert(previous && previous.invite && previous.previous);
-  assert.equal("note" in previous.previous, false);
+  assert.equal(previous.previous.note, "private");
+  assert.deepEqual(previous.previous.lastUpdate, { by: "Luna Toledo", at: "2026-11-20T00:00:00.000Z", source: "guest" });
+  assert.equal(previous.previous.seats.find((seat) => seat.seatId === 1)?.answered, true);
+  assert.equal(previous.previous.seats.find((seat) => seat.seatId === 4)?.answered, false);
   assert.equal(previous.previous.seats.find((seat) => seat.seatId === 1)?.slipperSize, "W 7");
   assert.equal(previous.previous.seats.find((seat) => seat.seatId === 2)?.attending, false);
   assert.equal(previous.previous.seats.find((seat) => seat.seatId === 4)?.attending, false);
+  database.close();
+});
+
+test("D1 host responses preserve the respondent for the payload to redact", async () => {
+  const database = setup();
+  database.db.exec("INSERT INTO responses (household_id,submitted_at,respondent_name,attending,guest_count,email,source,edited_by) VALUES ('toledo','2026-11-20T00:00:00.000Z','Luna Toledo',1,1,'luna@example.com','host','admin@example.com')");
+  const result = await createD1RsvpStore(database).findInvite("Luna Toledo");
+  assert(result && result.invite && result.previous);
+  assert.equal(result.previous.lastUpdate.source, "host");
+  assert.equal(result.previous.lastUpdate.by, "Luna Toledo");
+  const payload = await buildFindActionResponse(result, "secret", 2_000);
+  assert.deepEqual(payload.previous?.lastUpdate, { by: "", at: "2026-11-20T00:00:00.000Z", byHosts: true });
   database.close();
 });
 

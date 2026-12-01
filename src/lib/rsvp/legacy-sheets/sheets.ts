@@ -1,4 +1,4 @@
-import type { Invite, PreviousRsvp, RsvpSeat, RsvpStore, RsvpSubmission } from "../store.ts";
+import type { Invite, PreviousRsvp, PreviousRsvpSeat, RsvpSeat, RsvpStore, RsvpSubmission } from "../store.ts";
 import { normalizeGuestName } from "../store.ts";
 import { findNearGuestName, parseGuestRows } from "../logic.ts";
 
@@ -158,9 +158,9 @@ export const parsePreviousResponseRow = (
     .split(";")
     .map((name) => name.trim())
     .filter(Boolean);
-  const seats: RsvpSeat[] = [
-    ...invite.members.map((original): RsvpSeat => ({ original, name: original, attending: false })),
-    ...Array.from({ length: Math.max(0, invite.seats - invite.members.length) }, (): RsvpSeat => ({ original: null, name: "", attending: false })),
+  const seats: PreviousRsvpSeat[] = [
+    ...invite.members.map((original): PreviousRsvpSeat => ({ original, name: original, attending: false, answered: true })),
+    ...Array.from({ length: Math.max(0, invite.seats - invite.members.length) }, (): PreviousRsvpSeat => ({ original: null, name: "", attending: false, answered: true })),
   ];
   const changes = String(row[9] ?? "")
     .split(";")
@@ -204,6 +204,8 @@ export const parsePreviousResponseRow = (
     submittedAt: String(row[0] ?? ""),
     previous: {
       attending,
+      lastUpdate: { by: String(row[2] ?? ""), at: String(row[0] ?? ""), source: "guest" },
+      note: String(row[7] ?? "").trim() || null,
       seats,
     },
   };

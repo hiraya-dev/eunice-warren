@@ -50,8 +50,11 @@ const previousFor = async (db: ReturnType<typeof getDb>, householdId: string, se
           ? (savedSeat ? Boolean(savedSeat.attending) : seat.kind === "member")
           : seat.kind === "member",
         slipperSize: savedSeat?.slipperSize ?? undefined,
+        answered: Boolean(savedSeat),
       };
     }),
+    lastUpdate: { by: latestResponse.respondentName, at: latestResponse.submittedAt, source: latestResponse.source },
+    note: latestResponse.note,
   };
 };
 
