@@ -182,12 +182,15 @@ if (Astro.request.method === "POST") {
             const displayName = newDraft.invitationEdited
               ? newDraft.displayName
               : suggestInvitationName(memberNames);
+            const idSource = displayName.trim()
+              ? displayName
+              : suggestInvitationName(memberNames);
             await store.addHousehold(
               {
                 label: newDraft.labelEdited
                   ? newDraft.label
                   : generateHostId(
-                      displayName,
+                      idSource,
                       list.rows.flatMap((row) => [row.id, row.label]),
                     ),
                 displayName,
@@ -532,13 +535,18 @@ const rsvpText = (rsvp: { state: string; coming?: number }, seatCount: number) =
 const editId = Astro.url.searchParams.get("edit");
 if (!newDraft.memberNames.length) newDraft.memberNames = [""];
 const takenIds = view.rows.flatMap((row) => [row.id, row.label]);
-if (!newDraft.label)
+if (!newDraft.label) {
+  const invitationName = newDraft.invitationEdited
+    ? newDraft.displayName
+    : suggestInvitationName(newDraft.memberNames.filter(Boolean));
+  const idSource = invitationName.trim()
+    ? invitationName
+    : suggestInvitationName(newDraft.memberNames.filter(Boolean));
   newDraft.label = generateHostId(
-    newDraft.invitationEdited
-      ? newDraft.displayName
-      : suggestInvitationName(newDraft.memberNames.filter(Boolean)),
+    idSource,
     takenIds,
   );
+}
 const archiveId = Astro.url.searchParams.get("archive");
 const newOpen = Astro.url.searchParams.get("new") === "1";
 const drawerSettled =
@@ -1586,10 +1594,10 @@ const editSeats = (row: AdminHousehold) => {
       }
       const members = memberNames();
       const nextSuggestion = suggestInvitationName(members);
-      const idSource = invitation?.dataset.edited
+      const idSource = invitation?.dataset.edited && invitation.value.trim()
         ? invitation.value
         : nextSuggestion;
-      if (hostId && !isEdit && !hostId.dataset.edited && idSource) {
+      if (hostId && !isEdit && !hostId.dataset.edited) {
         const taken = households.flatMap((household) => [
           household.id,
           household.label,

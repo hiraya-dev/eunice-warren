@@ -2046,6 +2046,10 @@ test.describe("host ID from the invitation name", () => {
       await expect(form.locator("[data-host-id]")).toHaveText(slug);
       await form.locator("[name='display_name']").fill(`Casa ${surname}q`);
       await expect(form.locator("[data-host-id]")).toHaveText(renamed);
+      await form.locator("[name='display_name']").fill("");
+      await expect(form.locator("[data-host-id]")).toHaveText(slug);
+      await form.locator("[name='display_name']").fill(`Casa ${surname}q`);
+      await expect(form.locator("[data-host-id]")).toHaveText(renamed);
       await form.getByRole("button", { name: "Save", exact: true }).click();
       const row = page
         .locator("[data-admin-household]")
@@ -2078,6 +2082,18 @@ test.describe("host ID from the invitation name", () => {
       await expect(
         page.locator("[data-admin-household]").filter({ hasText: surname }),
       ).toHaveCount(0);
+    });
+  });
+
+  test("falls back to a household ID when an empty invitation has no names", async ({
+    page,
+  }) => {
+    await withAdminLock(async () => {
+      await page.goto("/admin/guests?new=1");
+      const form = page.locator("[data-new-household]");
+      await form.locator("[name='display_name']").fill("Temporary name");
+      await form.locator("[name='display_name']").fill("");
+      await expect(form.locator("[data-host-id]")).toHaveText("HOUSEHOLD-01");
     });
   });
 });

@@ -110,11 +110,12 @@ const invitationEdited =
   props.variant === "new"
     ? Boolean(props.draft.invitationEdited)
     : (props.invitationEdited ?? invitationName !== suggestion);
+const idSource = invitationName.trim() ? invitationName : suggestion;
 const label =
   props.variant === "new"
     ? props.draft.labelEdited
       ? props.draft.label
-      : generateHostId(invitationName, props.takenIds)
+      : generateHostId(idSource, props.takenIds)
     : props.row.label;
 const splitLast = (text: string): [string, string] => {
   const at = text.lastIndexOf(" ");
