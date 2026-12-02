@@ -2096,6 +2096,41 @@ test.describe("host ID from the invitation name", () => {
       await expect(form.locator("[data-host-id]")).toHaveText("HOUSEHOLD-01");
     });
   });
+
+  test("keeps the generated ID in step with a cleared invitation name without JavaScript", async ({
+    browser,
+  }, testInfo) => {
+    const surname = uniqueSurname(testInfo);
+    const slug = `${surname.toUpperCase()}-01`;
+    await withAdminLock(async () => {
+      const page = await browser.newPage({ javaScriptEnabled: false });
+      await page.goto("/admin/guests?new=1");
+      const add = async (name: string) => {
+        const form = page.locator("[data-new-household]");
+        await form.locator("[data-add-name]").fill(name);
+        await form.getByRole("button", { name: "Add", exact: true }).click();
+      };
+      await add(`Lina ${surname}`);
+      await page
+        .locator("[data-new-household] [name='display_name']")
+        .fill(`Casa ${surname}q`);
+      await add(`Otto ${surname}`);
+      const form = page.locator("[data-new-household]");
+      await expect(form.locator("[data-host-id]")).toHaveText(
+        `${surname.toUpperCase()}Q-01`,
+      );
+      await form.locator("[name='display_name']").fill("");
+      await add(`Ilse ${surname}`);
+      await expect(form.locator("[data-host-id]")).toHaveText(slug);
+      await expect(form.locator("input[name='generated_label']")).toHaveValue(
+        slug,
+      );
+      await add(`Ada ${surname}`);
+      await expect(form.locator("input[name='label_edited']")).toHaveValue("");
+      await expect(form.locator("[data-host-id]")).toHaveText(slug);
+      await page.close();
+    });
+  });
 });
 
 test.describe("guest drawer plus-one off with JavaScript", () => {

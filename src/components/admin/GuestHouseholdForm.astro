@@ -208,7 +208,7 @@ const rsvpState = (value: string | undefined) =>
             <input
               type="hidden"
               name="generated_label"
-              value={generateHostId(invitationName, props.takenIds)}
+              value={generateHostId(idSource, props.takenIds)}
             />
           </>
         )
