@@ -75,6 +75,42 @@ test.describe("gallery teaser, fine pointer", { tag: ["@single", "@sweep"] }, ()
     await expect(page.locator(".gallery_title")).toHaveCSS("opacity", "1");
   });
 
+  test("keeps desktop polaroids inside the gallery bounds within 2px (old top/bottom values missed by ~36px/~22px)", async ({ page }) => {
+    for (const { width, height } of [
+      { width: 1280, height: 900 },
+      { width: 1440, height: 900 },
+      { width: 1920, height: 1080 },
+    ]) {
+      await page.setViewportSize({ width, height });
+      await page.goto("/");
+      await scrollSectionIn(page);
+      await expectSettled(page);
+
+      const bounds = await page.locator("#gallery .gallery_slot").evaluateAll((items) => {
+        const section = document.querySelector<HTMLElement>("#gallery")!.getBoundingClientRect();
+        return {
+          section: { top: section.top, bottom: section.bottom },
+          slots: items
+            .filter((item) => item.getClientRects().length)
+            .map((item, index) => {
+              const rect = item.getBoundingClientRect();
+              return { index, top: rect.top, bottom: rect.bottom };
+            }),
+        };
+      });
+
+      const tolerance = 2;
+      for (const slot of bounds.slots) {
+        expect(slot.top, `slot ${slot.index} top must stay within the section; tolerance ${tolerance}px, old CSS was ~36px above`).toBeGreaterThanOrEqual(
+          bounds.section.top - tolerance,
+        );
+        expect(slot.bottom, `slot ${slot.index} bottom must stay within the section; tolerance ${tolerance}px, old CSS was ~22px below`).toBeLessThanOrEqual(
+          bounds.section.bottom + tolerance,
+        );
+      }
+    }
+  });
+
   test("polaroids drift with the pointer by tier and return on leave", async ({ page }) => {
     await page.goto("/");
     test.skip(
