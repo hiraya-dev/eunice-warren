@@ -162,6 +162,44 @@ test.describe("Paper footer", () => {
     }
   });
 
+  test("keeps the studio credit under the meta row, styled like the hashtag", { tag: ["@single"] }, async ({ page }) => {
+    for (const width of [320, 390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/404");
+      const credit = await page.evaluate(() => {
+        const element = document.querySelector<HTMLElement>(".footer_credit")!;
+        const hashtag = document.querySelector<HTMLElement>(".footer_hashtag")!;
+        const meta = document.querySelector<HTMLElement>(".footer_meta")!;
+        const pick = (node: HTMLElement) => {
+          const styles = getComputedStyle(node);
+          return { family: styles.fontFamily, size: styles.fontSize, color: styles.color, letterSpacing: styles.letterSpacing };
+        };
+        const box = element.getBoundingClientRect();
+        const metaBox = meta.getBoundingClientRect();
+        return {
+          credit: pick(element),
+          hashtag: pick(hashtag),
+          top: box.top,
+          left: box.left,
+          metaBottom: metaBox.bottom,
+          metaLeft: metaBox.left,
+          insideMeta: meta.contains(element),
+          scrollWidth: document.documentElement.scrollWidth,
+        };
+      });
+      expect(credit.credit).toEqual(credit.hashtag);
+      expect(credit.insideMeta).toBe(false);
+      expect(credit.top).toBeGreaterThanOrEqual(credit.metaBottom);
+      expect(Math.abs(credit.left - credit.metaLeft)).toBeLessThanOrEqual(1);
+      expect(credit.scrollWidth).toBeLessThanOrEqual(width);
+    }
+
+    const link = page.locator(".footer_credit a");
+    await expect(link).toHaveAttribute("href", "https://alabdesign.co");
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toHaveAttribute("rel", "noopener");
+  });
+
   for (const path of ["/404", "/"]) {
     test(`scrolls the back to top link to the top of the page on ${path}`, { tag: ["@single"] }, async ({ page }) => {
       await page.addInitScript(() => localStorage.setItem("ew-test-skip-preloader", "1"));

@@ -55,6 +55,8 @@ const { render = true } = Astro.props;
             <a class="footer_top-link button_wrap link" href="#main">{copy.backToTop}</a>
           </div>
         </div>
+
+        <p class="footer_credit">{copy.creditLead} <a href="https://alabdesign.co" target="_blank" rel="noopener">{copy.creditName}</a></p>
       </footer>
       <div data-footer-parallax-dark class="footer-wrap__dark" aria-hidden="true"></div>
     </div>
@@ -234,6 +236,21 @@ const { render = true } = Astro.props;
       line-height: 1.5rem;
     }
 
+    .footer_credit {
+      margin: var(--space-3) 0 0;
+      color: var(--dark-700);
+      font-family: var(--mono-family);
+      font-size: 1rem;
+      line-height: 1.5rem;
+      text-align: left;
+    }
+
+    .footer_credit a {
+      color: inherit;
+      text-decoration: underline;
+      text-underline-offset: 0.2em;
+    }
+
     .footer_top-link {
       color: var(--dark-900);
       text-transform: uppercase;
@@ -320,6 +337,12 @@ const { render = true } = Astro.props;
       }
 
       .footer_meta-links > :is(.footer_hashtag, .footer_top-link) {
+        font-size: var(--eyebrow);
+        line-height: 1rem;
+        letter-spacing: var(--letter-spacing-wide);
+      }
+
+      .footer_credit {
         font-size: var(--eyebrow);
         line-height: 1rem;
         letter-spacing: var(--letter-spacing-wide);
