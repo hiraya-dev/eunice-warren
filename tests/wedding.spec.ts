@@ -132,9 +132,12 @@ test.describe("wedding schedule tabs", () => {
           below: meta.top - titleBox.bottom,
           leftOffset: row.querySelector(".wedding_time")!.getBoundingClientRect().left - titleBox.left,
           overflow: Math.max(...overflow),
+          titleSpread: Math.max(...Array.from(title.children).map((child) => child.getBoundingClientRect().top - title.children[0].getBoundingClientRect().top)),
+          titleChildren: title.children.length,
           align: getComputedStyle(row.querySelector(".wedding_meta")!).textAlign,
         };
       }));
+      if (width > 320) expect(rows.filter((row) => row.titleChildren > 1).length, `${width}px rows with a split title`).toBeGreaterThan(0);
       for (const row of rows) {
         expect(row.location, `${width}px location lines`).toBeLessThanOrEqual(2);
         expect(row.time).toBe(1);
@@ -143,6 +146,9 @@ test.describe("wedding schedule tabs", () => {
         expect(row.below, `${width}px meta sits under the title`).toBeGreaterThanOrEqual(0);
         expect(Math.abs(row.leftOffset), `${width}px meta aligns with the title`).toBeLessThanOrEqual(2);
         expect(row.overflow, `${width}px title overflow`).toBeLessThanOrEqual(1);
+        if (width > 320) {
+          expect(row.titleSpread, `${width}px title parts share one row (stacked layout puts the second part about 33px lower at 375)`).toBeLessThanOrEqual(2);
+        }
       }
     }
   });
