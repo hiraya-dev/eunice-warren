@@ -145,6 +145,10 @@ const [{ data }] = await getCollection("entourage");
     .entourage_scallop { position: absolute; right: 0; bottom: 0; left: 0; height: 0.8125rem; background: linear-gradient(var(--dark-900) 0 0) bottom / 100% 0.125rem no-repeat, radial-gradient(circle at 1.125rem 0.6875rem, var(--dark-900) 0.6875rem, transparent calc(0.6875rem + 0.5px)) 0 0 / 2.25rem 0.6875rem repeat-x; }
   }
 
+  @media (min-width: 62rem) {
+    .entourage_intro { max-width: 35rem; font-size: 1.125rem; }
+  }
+
   @media (max-width: 61.999rem) {
     .entourage_wrap { padding-block: var(--section-space-medium); }
     .entourage_stamp { top: var(--space-5); right: var(--site-margin); left: auto; width: 3rem; height: 3.75rem; }

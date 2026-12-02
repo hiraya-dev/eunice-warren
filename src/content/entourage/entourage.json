@@ -1,10 +1,6 @@
 {
   "groups": [
     {
-      "id": "officiant",
-      "rows": [{ "roles": [{ "label": "Officiant", "names": ["To be announced"] }] }]
-    },
-    {
       "id": "parents",
       "rows": [
         {

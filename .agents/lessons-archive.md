@@ -127,3 +127,13 @@ The entry below is guarded by a hook on T3's delegation tool.
 - **Check:** `grep -rn` in `tests/` for strings from `src/content/**` or section copy the diff adds finds no exact-copy assertion.
 - **Guard:** lint — `scripts/ci/check-spec-copy.mjs` (`npm run check:spec-copy`, a `prepush` step; tests in `scripts/ci/check-spec-copy.test.mjs`) fails on any 12+ character string from `src/content/**` or a component text node pinned in `tests/*.spec.ts`, except `scripts/ci/spec-copy-allowlist.json`; counts and slugs stay under the rule and L-021
 - **Paths:** `tests/**`, `src/content/**`
+
+### L-087 — Decorative slots stay inside a clipped section
+- **Date:** 2026-12-02
+- **Trigger:** PR #201 CHANGES_REQUIRED; escape: runtime #80 (the user boxed two faint gallery teaser polaroids cut off at the section's top and bottom)
+- **Symptom:** on desktop, gallery teaser slots `img-1963` (dy -36) and `img-4477` (dy 915) were cut off by `.gallery_wrap`'s `overflow: clip`.
+- **Root cause:** slot positions were set on the 1440 × 1000 artboard with no check that each slot's rotated box ends inside the section; a negative or near-1000 dy reads as intentional bleed in code.
+- **Rule:** a decorative slot may bleed off the left or right edge only when the design says so; its top and bottom stay inside the section at every desktop width. When moving a slot, measure its rect against the section rect at 1280, 1440 and 1920.
+- **Check:** `tests/gallery-teaser.spec.ts` "keeps desktop polaroids inside the gallery bounds" passes, and fails when a slot's dy goes back to -36 or 915.
+- **Guard:** test — `tests/gallery-teaser.spec.ts` (gallery bounds at 1280, 1440, 1920)
+- **Paths:** `src/components/sections/Gallery.astro`, `tests/gallery-teaser.spec.ts`

@@ -112,7 +112,7 @@ const schedule = data.schedule.map((item, index) => ({ ...item, ...scheduleMeta[
     .wedding_tab { display: grid; grid-column: 1; grid-template-columns: 2.125rem minmax(min-content, 1fr); align-items: start; gap: var(--space-3); width: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
     .wedding_tab:focus-visible, .wedding_meta a:focus-visible, .wedding_footer a:focus-visible { outline-color: var(--dark-900); outline-offset: var(--focus-offset); }
     .wedding_number { padding-top: 0.75rem; font: var(--primary-regular) 0.75rem / 1rem var(--mono-family); letter-spacing: 0.04em; }
-    .wedding_tab-title { display: flex; flex-direction: column; font: var(--secondary-regular) var(--h4) / 1 var(--secondary-family); letter-spacing: var(--letter-spacing-snug); }
+    .wedding_tab-title { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); font: var(--secondary-regular) var(--h4) / 1 var(--secondary-family); letter-spacing: var(--letter-spacing-snug); }
     .wedding_tab-title em { font-weight: var(--secondary-ultralight); }
     .wedding_meta { grid-column: 2; display: flex; align-items: end; flex-direction: column; gap: 0.25rem; padding-top: 0.25rem; font: var(--primary-regular) var(--text-small) / var(--line-height-huge) var(--primary-family); text-align: right; }
     .wedding_time { font: var(--primary-regular) 0.75rem / 1rem var(--mono-family); letter-spacing: 0.04em; }
@@ -138,15 +138,15 @@ const schedule = data.schedule.map((item, index) => ({ ...item, ...scheduleMeta[
     .wedding_row { grid-template-columns: minmax(0, 1fr) 9.375rem; align-items: center; column-gap: var(--space-4); }
     .wedding_tab { grid-template-columns: 2.75rem minmax(0, 1fr); align-items: center; gap: var(--space-4); }
     .wedding_number { padding-top: 0; font-size: 1rem; line-height: 1.25; }
-    .wedding_tab-title { flex-direction: row; align-items: baseline; gap: var(--space-2); font-size: var(--h4); line-height: 1.25; }
+    .wedding_tab-title { flex-direction: row; flex-wrap: nowrap; align-items: baseline; gap: var(--space-2); font-size: var(--h4); line-height: 1.25; }
     .wedding_meta { padding-top: 0; }
     .wedding_time { font-size: 1rem; line-height: 1.25; }
     .wedding_footer { align-items: center; flex-direction: row; justify-content: space-between; gap: var(--space-4); padding-bottom: 0.25rem; }
   }
 
   @media (max-width: 61.999rem) {
-    .wedding_row { align-items: start; }
-    .wedding_meta { padding-top: 0.25rem; }
+    .wedding_row { grid-template-columns: minmax(0, 1fr); align-items: start; }
+    .wedding_meta { grid-column: 1; align-items: start; padding-top: var(--space-2); padding-left: calc(2.125rem + var(--space-3)); text-align: left; }
   }
 
   @media (prefers-reduced-motion: reduce) {
