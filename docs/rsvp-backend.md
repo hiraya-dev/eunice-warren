@@ -20,8 +20,10 @@ email, notes, labels and IDs stay server-side. Submissions include stable
 response seats and any nonblank guest name write-back are sent in one D1 batch.
 Blank names never clear a stored seat name.
 
-The RSVP and song actions verify Turnstile before applying their five-per-minute
-IP limiters. Songs use an atomic total cap of 500 and a per-name cap of 20. D1
+The RSVP and song actions verify Turnstile before applying their per-IP
+limiters: 60 lookups (find and greet), 30 RSVP submits and 30 song requests a
+minute, sized so guests sharing one carrier-grade NAT address at launch stay
+under them. Songs use an atomic total cap of 500 and a per-name cap of 20. D1
 free-tier row-limit errors are converted to a short retry message instead of
 leaking the platform error.
 
