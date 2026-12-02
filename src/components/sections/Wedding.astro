@@ -145,8 +145,8 @@ const schedule = data.schedule.map((item, index) => ({ ...item, ...scheduleMeta[
   }
 
   @media (max-width: 61.999rem) {
-    .wedding_row { align-items: start; }
-    .wedding_meta { padding-top: 0.25rem; }
+    .wedding_row { grid-template-columns: minmax(0, 1fr); align-items: start; }
+    .wedding_meta { grid-column: 1; align-items: start; padding-top: var(--space-2); padding-left: calc(2.125rem + var(--space-3)); text-align: left; }
   }
 
   @media (prefers-reduced-motion: reduce) {
