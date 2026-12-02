@@ -343,6 +343,8 @@ const footer = defineCollection({
       eunicePhone: z.string(),
       hashtag: z.string(),
       backToTop: z.string(),
+      creditLead: z.string(),
+      creditName: z.string(),
     }) }),
 });
 
