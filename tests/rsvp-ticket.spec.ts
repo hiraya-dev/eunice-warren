@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+import { fakeFixtures } from "../src/lib/rsvp/store";
 import { reveal } from "./helpers/reveal";
 
 const firstName = (name: string) => name.split(" ")[0];
@@ -29,6 +30,8 @@ const accept = async (
 };
 
 const ticketGuestNames = ["Liza Santos", "Marco Santos"];
+const ticketFixture = fakeFixtures.find((invite) => invite.id === "santos")!;
+const ticketFilename = `eunice-warren-ticket-${ticketFixture.ticketCode}.png`;
 
 test.describe("RSVP ticket popup", () => {
   test("accept prints the matched guest on the ticket", { tag: ["@smoke"] }, async ({
@@ -66,6 +69,25 @@ test.describe("RSVP ticket popup", () => {
     expect([...pngBytes.subarray(0, 8)]).toEqual([
       137, 80, 78, 71, 13, 10, 26, 10,
     ]);
+    const ticketSize = await dialog
+      .locator("[data-ticket]")
+      .evaluate((ticket) => {
+        const element = ticket as HTMLElement;
+        return {
+          width: element.offsetWidth,
+          height: element.offsetHeight,
+        };
+      });
+    const naturalSize = await page.evaluate(async (base64) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${base64}`;
+      await image.decode();
+      return { width: image.naturalWidth, height: image.naturalHeight };
+    }, pngBytes.toString("base64"));
+    expect(naturalSize).toEqual({
+      width: ticketSize.width * 2,
+      height: ticketSize.height * 2,
+    });
     const notchAlpha = await page.evaluate(async (base64) => {
       const image = new Image();
       image.src = `data:image/png;base64,${base64}`;
@@ -96,6 +118,180 @@ test.describe("RSVP ticket popup", () => {
     expect(icsText).toContain("BEGIN:VCALENDAR");
     expect(icsText).toContain("DTSTART:20270114T070000Z");
     expect(icsText).toContain("\r\n");
+  });
+
+  test("shares the PNG ticket when file sharing is supported", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const state = {
+        calls: 0,
+        name: "",
+        type: "",
+        width: 0,
+        height: 0,
+        downloads: 0,
+      };
+      Object.assign(window, { __ticketShareState: state });
+      Object.defineProperty(navigator, "canShare", {
+        value: () => true,
+        configurable: true,
+      });
+      Object.defineProperty(navigator, "share", {
+        value: async ({ files }: ShareData) => {
+          state.calls += 1;
+          const file = files?.[0] as File;
+          state.name = file.name;
+          state.type = file.type;
+          const image = new Image();
+          image.src = URL.createObjectURL(file);
+          await image.decode();
+          state.width = image.naturalWidth;
+          state.height = image.naturalHeight;
+          URL.revokeObjectURL(image.src);
+        },
+        configurable: true,
+      });
+      Object.defineProperty(HTMLAnchorElement.prototype, "click", {
+        value: function () {
+          if (this.download) state.downloads += 1;
+        },
+        configurable: true,
+      });
+    });
+    await page.goto("/");
+    const dialog = await accept(page);
+    await dialog.locator("[data-ticket-save]").click();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            (
+              window as typeof window & {
+                __ticketShareState: { calls: number };
+              }
+            ).__ticketShareState.calls,
+        ),
+      )
+      .toBe(1);
+    await expect(dialog.locator("[data-ticket-error]")).toBeHidden();
+    const state = await page.evaluate(
+      () =>
+        (
+          window as typeof window & {
+            __ticketShareState: {
+              name: string;
+              type: string;
+              width: number;
+              height: number;
+              downloads: number;
+            };
+          }
+        ).__ticketShareState,
+    );
+    expect(state).toMatchObject({
+      name: ticketFilename,
+      type: "image/png",
+      downloads: 0,
+    });
+    const ticketSize = await dialog
+      .locator("[data-ticket]")
+      .evaluate((ticket) => {
+        const element = ticket as HTMLElement;
+        return {
+          width: element.offsetWidth,
+          height: element.offsetHeight,
+        };
+      });
+    expect(state.width).toBe(ticketSize.width * 2);
+    expect(state.height).toBe(ticketSize.height * 2);
+  });
+
+  test("does not show an error when sharing is cancelled", async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "canShare", {
+        value: () => true,
+        configurable: true,
+      });
+      Object.defineProperty(navigator, "share", {
+        value: () => {
+          (
+            window as typeof window & { __ticketShareCalls?: number }
+          ).__ticketShareCalls =
+            ((window as typeof window & { __ticketShareCalls?: number })
+              .__ticketShareCalls ?? 0) + 1;
+          return Promise.reject(new DOMException("Cancelled", "AbortError"));
+        },
+        configurable: true,
+      });
+    });
+    await page.goto("/");
+    const dialog = await accept(page);
+    await dialog.locator("[data-ticket-save]").click();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            (window as typeof window & { __ticketShareCalls?: number })
+              .__ticketShareCalls ?? 0,
+        ),
+      )
+      .toBe(1);
+    await expect(dialog.locator("[data-ticket-save]")).toBeEnabled();
+    await expect(dialog.locator("[data-ticket-error]")).toBeHidden();
+  });
+
+  test("shows an error when sharing fails", async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "canShare", {
+        value: () => true,
+        configurable: true,
+      });
+      Object.defineProperty(navigator, "share", {
+        value: () => Promise.reject(new Error("Share failed")),
+        configurable: true,
+      });
+    });
+    await page.goto("/");
+    const dialog = await accept(page);
+    await dialog.locator("[data-ticket-save]").click();
+    await expect(dialog.locator("[data-ticket-error]")).toBeVisible();
+  });
+
+  test("retries the capture on tap when the pre-render failed", async ({ page }) => {
+    await page.addInitScript(() => {
+      const state = { failures: 0, shares: 0 };
+      Object.assign(window, { __ticketRetryState: state });
+      const decode = HTMLImageElement.prototype.decode;
+      HTMLImageElement.prototype.decode = function () {
+        if (!this.isConnected && this.src.includes("postcard-paper") && !state.failures) {
+          state.failures += 1;
+          return Promise.reject(new DOMException("Decode failed", "EncodingError"));
+        }
+        return decode.call(this);
+      };
+      Object.defineProperty(navigator, "canShare", { value: () => true, configurable: true });
+      Object.defineProperty(navigator, "share", {
+        value: () => {
+          state.shares += 1;
+          return Promise.resolve();
+        },
+        configurable: true,
+      });
+    });
+    const retryState = () =>
+      page.evaluate(
+        () =>
+          (window as typeof window & { __ticketRetryState: { failures: number; shares: number } })
+            .__ticketRetryState,
+      );
+    await page.goto("/");
+    const dialog = await accept(page);
+    await expect.poll(async () => (await retryState()).failures).toBe(1);
+    await dialog.locator("[data-ticket-save]").click();
+    await expect.poll(async () => (await retryState()).shares).toBe(1);
+    await expect(dialog.locator("[data-ticket-save]")).toBeEnabled();
+    await expect(dialog.locator("[data-ticket-error]")).toBeHidden();
   });
 
   test("reduced motion opens with the ticket visible", async ({ page }) => {
