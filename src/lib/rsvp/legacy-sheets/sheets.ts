@@ -275,6 +275,7 @@ export const createSheetsRsvpStore = (
         { method: "POST", body: JSON.stringify({ values }) },
       );
       cachedResponses = undefined;
+      return { saved: true };
     },
   };
 };

@@ -4,7 +4,7 @@ import { inviteSeats, households, responseSeats, responses, seatAssignments } fr
 import type { D1Database, D1PreparedStatement } from "../db/types.ts";
 import { lookupInvite } from "./lookup.ts";
 import type { Invite, InviteLookup, PreviousRsvp, RsvpStore, RsvpSubmission } from "./store.ts";
-import { guestNameKey, guestSurnameKey } from "./store.ts";
+import { guestNameKey, guestSurnameKey, isSameRsvp } from "./store.ts";
 import { MAX_SEATS } from "./limits.ts";
 
 export class InviteChangedError extends Error {
@@ -39,6 +39,8 @@ const previousFor = async (db: ReturnType<typeof getDb>, householdId: string, se
   const bySeat = new Map(saved.filter((seat) => seat.seatId !== null).map((seat) => [seat.seatId!, seat]));
   return {
     attending: Boolean(latestResponse.attending),
+    guests: latestResponse.guestCount,
+    email: latestResponse.email,
     seats: seats.filter((seat) => seat.status === "active").sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0)).map((seat) => {
       const savedSeat = bySeat.get(seat.id);
       return {
@@ -126,6 +128,8 @@ export const createD1RsvpStore = (database: D1Database, queryCounter?: D1QueryCo
       if (active.length < 1 || active.length > MAX_SEATS || active.length !== submission.seats.length) throw new InviteChangedError();
       const byId = new Map(active.map((seat) => [seat.id, seat]));
       if (submission.seats.some((seat) => typeof seat.seatId !== "number" || !byId.has(seat.seatId))) throw new InviteChangedError();
+      const previous = await previousFor(db, submission.inviteId, active);
+      if (isSameRsvp(previous, submission)) return { saved: false };
       const previousNote = (await db.select({ note: responses.note })
         .from(responses)
         .where(and(eq(responses.householdId, submission.inviteId), sql`trim(${responses.note}) <> ''`))
@@ -143,6 +147,7 @@ export const createD1RsvpStore = (database: D1Database, queryCounter?: D1QueryCo
       });
       const householdTouch = db.update(households).set({ updatedAt: now }).where(eq(households.id, submission.inviteId));
       await db.batch([response, seatRows, householdTouch, ...updates] as [typeof response, typeof seatRows, typeof householdTouch, ...typeof updates]);
+      return { saved: true };
     },
   };
 };

@@ -6,10 +6,25 @@ export interface Invite { id?: string; householdName: string; ticketCode: string
 export interface FakeInvite extends Invite { id: string; label: string }
 export interface RsvpSeat { seatId?: number; original?: string | null; shownName?: string | null; name: string; attending: boolean; slipperSize?: string }
 export interface PreviousRsvpSeat extends RsvpSeat { answered: boolean }
-export interface PreviousRsvp { attending: boolean; seats: PreviousRsvpSeat[]; lastUpdate: { by: string; at: string; source: "guest" | "host" }; note: string | null }
+export interface PreviousRsvp { attending: boolean; guests?: number; email?: string; seats: PreviousRsvpSeat[]; lastUpdate: { by: string; at: string; source: "guest" | "host" }; note: string | null }
 export interface RsvpSubmission { inviteId: string; name: string; attending: boolean; guests: number; seats: RsvpSeat[]; email: string; note?: string }
 export type InviteLookup = { invite: Invite; householdId: string; matchedName: string; previous: PreviousRsvp | null } | { invite: null; suggestion?: string } | null;
-export interface RsvpStore { findInvite(name: string, options?: { includePrevious?: boolean }): Promise<InviteLookup>; findInviteByTicketCode?(ticketCode: string, name: string): Promise<InviteLookup>; submit(submission: RsvpSubmission): Promise<void> }
+export interface RsvpStore { findInvite(name: string, options?: { includePrevious?: boolean }): Promise<InviteLookup>; findInviteByTicketCode?(ticketCode: string, name: string): Promise<InviteLookup>; submit(submission: RsvpSubmission): Promise<void | { saved: boolean }> }
+
+export const isSameRsvp = (previous: PreviousRsvp | null, submission: RsvpSubmission) => {
+  if (!previous || previous.attending !== submission.attending || previous.guests !== submission.guests || previous.email !== submission.email) return false;
+  const note = submission.note?.trim() ? submission.note : previous.note ?? null;
+  if (note !== previous.note) return false;
+  if (previous.seats.length !== submission.seats.length || new Set(submission.seats.map((seat) => seat.seatId)).size !== submission.seats.length) return false;
+  return submission.seats.every((seat) => {
+    const prior = previous.seats.find((candidate) => candidate.seatId === seat.seatId);
+    if (!prior || !prior.answered) return false;
+    const priorAttending = previous.attending ? prior.attending : false;
+    const shownName = seat.shownName ?? prior.shownName ?? "";
+    const renamed = Boolean(seat.name.trim()) && seat.name !== shownName;
+    return priorAttending === seat.attending && (prior.slipperSize ?? "") === (seat.slipperSize ?? "") && !renamed;
+  });
+};
 
 export const normalizeGuestName = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\u0009\u00a0\s]+/g, " ").trim().toLocaleLowerCase();
 const NAME_SUFFIXES = new Set(["jr", "sr", "ii", "iii", "iv"]);
@@ -135,16 +150,20 @@ export const createFakeRsvpStore = (fixtureSource: FakeInvite[] = fakeFixtures):
         const shown = seat.shownName ?? current.name ?? "";
         if (seat.name.trim() && seat.name !== shown) names.set(seat.seatId!, seat.name);
       }
+      const prior = previousByInvite.get(fixture.id);
+      if (isSameRsvp(prior ?? null, submission)) return { saved: false };
       if (fixture.id === "garcia" || fixture.id === "lim" || fixture.id === "solo-persist-test") {
         seatNames.set(fixture.id, names);
-        const prior = previousByInvite.get(fixture.id);
         previousByInvite.set(fixture.id, {
           attending: submission.attending,
+          guests: submission.guests,
+          email: submission.email,
           seats: submission.seats.map((item) => ({ ...item, answered: true })),
           lastUpdate: { by: submission.name, at: new Date().toISOString(), source: "guest" },
           note: submission.note?.trim() ? submission.note : prior?.note ?? null,
         });
       }
+      return { saved: true };
     },
   };
 };
