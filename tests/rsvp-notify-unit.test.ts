@@ -326,6 +326,20 @@ test("uses the store's previous response to mark New versus Updated", async () =
   assert.deepEqual(states, [false, true]);
 });
 
+test("an identical resend returns success without calling onSuccess", async () => {
+  const token = await signRsvpToken("HOUSE1", Date.now() + 60_000, "secret");
+  let callbacks = 0;
+  const prior = previous({ guests: 1, email: "ada@example.test", note: "Keep this" });
+  const store: RsvpStore = {
+    findInvite: async () => null,
+    findInviteByTicketCode: async () => ({ invite: submitInvite, householdId: "household-1", matchedName: "Ada Fiction", previous: prior }),
+    submit: async () => ({ saved: false }),
+  };
+  const result = await runSubmitAction(store, { ...submitInput, token, name: "Another household member", note: "  " }, "secret", () => { callbacks += 1; });
+  assert.deepEqual(result, { ok: true });
+  assert.equal(callbacks, 0);
+});
+
 test("a rejected send does not change a successful submit result", async () => {
   const token = await signRsvpToken("HOUSE1", Date.now() + 60_000, "secret");
   const pending: Promise<unknown>[] = [];
