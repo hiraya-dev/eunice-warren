@@ -16,11 +16,33 @@ export const singleSurnameParticles = new Set([
 export const placeholderPattern =
   /^(\d+)\s+guest(?:s|\(s\))?$|^\+(\d+)$|^plus\s+one$/i;
 
+const leadingTitles = new Set([
+  "ninong",
+  "ninang",
+  "mayor",
+  "mayora",
+  "hon",
+  "dr",
+  "atty",
+]);
+
 export function normalizeName(value: string) {
   return value
     .normalize("NFC")
     .replace(/[\t\u00a0\s]+/g, " ")
     .trim();
+}
+
+export function stripLeadingTitle(value: string) {
+  const clean = normalizeName(value);
+  const parts = clean.split(" ");
+  if (parts.length < 2) return clean;
+  const title = parts[0].replace(/\.$/, "").toLocaleLowerCase();
+  return leadingTitles.has(title) ? parts.slice(1).join(" ") : clean;
+}
+
+export function givenName(value: string) {
+  return stripLeadingTitle(value).split(" ")[0] ?? "";
 }
 
 export function duplicateNameKey(value: string) {
@@ -50,12 +72,11 @@ export function parsePlusOne(value: string) {
   return Number(match?.[1] ?? match?.[2] ?? 1) || 1;
 }
 
-const given = (name: string) => normalizeName(name).split(" ")[0] ?? "";
 const firstWords = (name: string) =>
-  normalizeName(name).split(" ").slice(0, 2).join(" ");
+  stripLeadingTitle(name).split(" ").slice(0, 2).join(" ");
 
 export function suggestInvitationName(names: string[]) {
-  const values = names.map(normalizeName).filter(Boolean);
+  const values = names.map(stripLeadingTitle).filter(Boolean);
   if (!values.length) return "";
   if (values.length === 1) return values[0].slice(0, 40);
   const surnames = values.map((value) =>
@@ -82,13 +103,13 @@ export function suggestInvitationName(names: string[]) {
   if (values.length === 2) {
     const full = `${values[0]} & ${values[1]}`;
     if (full.length <= 40) return full;
-    const short = `${given(values[0])} & ${given(values[1])}`;
+    const short = `${givenName(values[0])} & ${givenName(values[1])}`;
     if (short.length <= 40) return short;
     return `${firstWords(values[0])} & ${firstWords(values[1])}`.slice(0, 40);
   }
   const full = `${values[0]} & family`;
   if (full.length <= 40) return full;
-  const short = `${given(values[0])} & family`;
+  const short = `${givenName(values[0])} & family`;
   if (short.length <= 40) return short;
   return `${firstWords(values[0])} & family`.slice(0, 40);
 }

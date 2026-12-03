@@ -26,8 +26,10 @@ import {
 import {
   displaySurname,
   duplicateNameKey,
+  givenName,
   generateHostId,
   parsePlusOne,
+  stripLeadingTitle,
   suggestInvitationName,
 } from "../src/lib/admin/names.ts";
 import {
@@ -1114,6 +1116,32 @@ test("suggestion handles different surnames, long names, and majority groups", (
       "Juno",
     ]).length <= 40,
   );
+});
+
+test("leading titles are skipped for names and invitation suggestions", () => {
+  assert.equal(stripLeadingTitle("Ninong Antonio Resma"), "Antonio Resma");
+  assert.equal(stripLeadingTitle("ninong Antonio Resma"), "Antonio Resma");
+  assert.equal(stripLeadingTitle("Dr Antonio Resma"), "Antonio Resma");
+  assert.equal(stripLeadingTitle("Hon. Antonio Resma"), "Antonio Resma");
+  assert.equal(stripLeadingTitle("Ninong"), "Ninong");
+  assert.equal(givenName("Mayora Beatriz Santos"), "Beatriz");
+  assert.equal(givenName("Antonio Resma"), "Antonio");
+  assert.equal(suggestInvitationName(["Ninong Antonio Resma"]), "Antonio Resma");
+  assert.equal(
+    suggestInvitationName(["Ninong Antonio Resma", "Ninang Beatriz Santos"]),
+    "Antonio Resma & Beatriz Santos",
+  );
+  assert.equal(
+    suggestInvitationName([
+      "Ninong Antonio Resma",
+      "Ninang Beatriz Santos",
+      "Mayor Carlo Dela Cruz",
+    ]),
+    "Antonio Resma & family",
+  );
+  assert.equal(suggestInvitationName(["Ninong"]), "Ninong");
+  assert.equal(suggestInvitationName(["Ana Rivero"]), "Ana Rivero");
+  assert.equal(suggestInvitationName(["Ana Rivero", "Bea Santos"]), "Ana Rivero & Bea Santos");
 });
 
 test("plus-one parsing covers every placeholder spelling", () => {
