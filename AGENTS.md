@@ -77,6 +77,40 @@ relative symlinks in `.claude/skills/`. For each new skill, add
   if a new skill does not appear.
 - Claude Code: use `/lumos-audit-props` or let it load the skill when relevant.
 
+## Project memory
+
+- Technical memory for this repo: start at `CLAUDE.md` (workflow and
+  conventions), `.agents/lessons.md` (pitfalls) and `docs/decisions/`
+  (decisions). There is no separate handoff file; open PRs and their threads
+  carry the technical handoff.
+- Update it when you learn a pitfall or workaround, make a technical decision,
+  change a convention, or end a session with unfinished work. Not after every
+  task.
+- Native tool memory and chat history are caches. Durable knowledge goes in
+  these files.
+- Alab OS project ID: `eunice-warren-wedding`. Business context, status and
+  handoff live in Alab OS, not in this repository. Agents locate Alab OS through
+  their user-level configuration (`ALAB_OS`); no path is written in the
+  repository.
+- Never copy commercial or client-confidential information into this
+  repository.
+
+## Repository content
+
+- This repository holds implementation assets, technical knowledge and delivery
+  records only.
+- Do not add proposals, quotations, contracts, invoices, rate cards, pricing or
+  effort research, client-facing strategy documents, exported deliverables,
+  meeting transcripts or email exports. Their homes are recorded in the Alab OS
+  project memory for this project ID.
+- When a task needs a fact from one of those documents, write only the
+  technical fact into a spec or memory file, with a reference to the source. Do
+  not copy the document.
+- Generated output (QA screenshots, traces, videos, builds, exports) goes to
+  ignored directories.
+- If you find a business document here, do not move or delete it. Report it to
+  the project owner.
+
 ## Codex: your role
 
 Claude orchestrates this project and owns design reading, building, browser QA, and
