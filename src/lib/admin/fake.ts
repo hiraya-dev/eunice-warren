@@ -196,7 +196,7 @@ export const fakeAdminFixtures: AdminHousehold[] = [
   },
   {
     id: "hh-admin-activity",
-    label: "RESMA-01",
+    label: "ADMIN_ACTIVITY_FIXTURE",
     displayName: "Principal Sponsors",
     notes: "Dedicated no-JS activity fixture",
     updatedAt: "2026-11-21T10:00:00.000Z",
