@@ -68,6 +68,18 @@ export const fakeFixtures: FakeInvite[] = [
     members: ["Invited Guest"],
     seats: 1,
   },
+  {
+    id: "titled-seat-test",
+    label: "Titled_Seat_Test",
+    householdName: "Titled Seat Family",
+    ticketCode: "TITLE1",
+    seatList: [
+      { seatId: 1, kind: "member", invitedName: "Tomas Tester", name: "Ninong Tomas Tester" },
+      { seatId: 2, kind: "member", invitedName: "Tina Tester", name: "Ninang Tina Tester" },
+    ],
+    members: ["Tomas Tester", "Tina Tester"],
+    seats: 2,
+  },
 ];
 const pause = (duration = 2) => new Promise<void>((resolve) => setTimeout(resolve, duration));
 const previousByInvite = new Map<string, PreviousRsvp>();
