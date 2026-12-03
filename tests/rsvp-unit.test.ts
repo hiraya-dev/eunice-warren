@@ -85,6 +85,24 @@ test("compares every RSVP field while ignoring respondent and blank-note differe
   }
   assert.equal(isSameRsvp(null, submission), false);
   assert.equal(isSameRsvp({ ...previous, seats: [{ ...previous.seats[0], attending: false, answered: false }] }, { ...submission, seats: [{ ...submission.seats[0], attending: false }] }), false);
+  const pair: PreviousRsvp = { ...previous, seats: [previous.seats[0], { seatId: 2, original: "Ben Fiction", shownName: "Ben Fiction", name: "Ben Fiction", attending: false, answered: true }] };
+  const pairSubmission = { ...submission, seats: [submission.seats[0], { seatId: 2, name: "Ben Fiction", shownName: "Ben Fiction", attending: false }] };
+  assert.equal(isSameRsvp(pair, pairSubmission), true);
+  assert.equal(isSameRsvp(pair, submission), false);
+  assert.equal(isSameRsvp(pair, { ...pairSubmission, seats: [pairSubmission.seats[0], { ...pairSubmission.seats[1], seatId: 9 }] }), false);
+  assert.equal(isSameRsvp(pair, { ...pairSubmission, seats: [pairSubmission.seats[0], { ...pairSubmission.seats[0] }] }), false);
+  const declined: PreviousRsvp = { ...previous, attending: false, guests: 0 };
+  const declinedSubmission = { ...submission, attending: false, guests: 0, seats: [{ ...submission.seats[0], attending: false }] };
+  assert.equal(isSameRsvp(declined, declinedSubmission), true);
+  assert.equal(isSameRsvp(declined, { ...declinedSubmission, email: "changed@example.com" }), false);
+});
+
+test("fake store skips an identical resend for a persisting fixture", async () => {
+  const store = createFakeRsvpStore();
+  const submission = { inviteId: "solo-persist-test", name: "Iris Solo", attending: true, guests: 1, email: "iris@example.com", note: "", seats: [{ seatId: 1, name: "Iris Solo", shownName: "Iris Solo", attending: true, slipperSize: "W 7" }] };
+  assert.deepEqual(await store.submit(submission), { saved: true });
+  assert.deepEqual(await store.submit({ ...submission, name: "Someone Else" }), { saved: false });
+  assert.deepEqual(await store.submit({ ...submission, email: "iris.new@example.com" }), { saved: true });
 });
 
 test("recognizes titled host display names", () => {

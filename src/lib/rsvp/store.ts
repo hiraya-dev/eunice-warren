@@ -15,7 +15,7 @@ export const isSameRsvp = (previous: PreviousRsvp | null, submission: RsvpSubmis
   if (!previous || previous.attending !== submission.attending || previous.guests !== submission.guests || previous.email !== submission.email) return false;
   const note = submission.note?.trim() ? submission.note : previous.note ?? null;
   if (note !== previous.note) return false;
-  if (previous.seats.length !== submission.seats.length) return false;
+  if (previous.seats.length !== submission.seats.length || new Set(submission.seats.map((seat) => seat.seatId)).size !== submission.seats.length) return false;
   return submission.seats.every((seat) => {
     const prior = previous.seats.find((candidate) => candidate.seatId === seat.seatId);
     if (!prior || !prior.answered) return false;

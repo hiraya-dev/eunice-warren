@@ -322,6 +322,17 @@ test("D1 naming keeps blank and unchanged shown names, permits guest overwrite, 
   database.close();
 });
 
+test("D1 reports saved on a first submit and on a one-field change", async () => {
+  const database = setup();
+  const store = createD1RsvpStore(database);
+  const submission = { inviteId: "toledo", name: "Luna Toledo", attending: true, guests: 1, email: "luna@example.com", seats: [{ seatId: 1, name: "Luna Toledo", shownName: "Luna Toledo", attending: true, slipperSize: "W 7" }, { seatId: 2, name: "Mara Toledo", shownName: "Mara Toledo", attending: false }, { seatId: 3, name: "", shownName: "", attending: false }] };
+  assert.deepEqual(await store.submit(submission), { saved: true });
+  assert.deepEqual(await store.submit(submission), { saved: false });
+  assert.deepEqual(await store.submit({ ...submission, seats: [submission.seats[0], { ...submission.seats[1], attending: true }, submission.seats[2]], guests: 2 }), { saved: true });
+  assert.equal(database.db.prepare("SELECT count(*) AS count FROM responses").get()?.count, 2);
+  database.close();
+});
+
 test("D1 identical resend does not append, touch the household, or rename a host-edited seat", async () => {
   const database = setup();
   database.db.exec("INSERT INTO responses (id,household_id,submitted_at,respondent_name,attending,guest_count,email,note,source,edited_by) VALUES (1,'toledo','2026-11-20T00:00:00.000Z','Host editor',1,1,'luna@example.com','keep me','host','host@example.com'); INSERT INTO response_seats (response_id,seat_id,kind,name,attending,slipper_size) VALUES (1,1,'member','Luna Toledo',1,'W 7'),(1,2,'member','Mara Toledo',0,NULL),(1,3,'plus_one','',0,NULL); UPDATE invite_seats SET name='Host Luna' WHERE id=1;");
