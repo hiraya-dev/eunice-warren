@@ -810,3 +810,13 @@ Maintenance rules (`--check` enforces the mechanical ones):
 - **Check:** a spec saves, re-enters the step through each non-lookup path, and asserts the derived element's state (`tests/rsvp.spec.ts` Garcia test: Edit after sending shows `[data-rsvp-last-updated]`).
 - **Guard:** none
 - **Paths:** `src/components/sections/Rsvp.astro`, `tests/**`
+
+### L-088 — A host edit to a shown name is not a guest edit
+- **Date:** 2026-12-03
+- **Trigger:** PR #207, Codex second opinion CHANGES_REQUIRED and a red local run in round 1; escape: runtime #191 (the user saw "Was Leo Lajara · Undo" under "Ninong Leo Lajara" in the live RSVP picker)
+- **Symptom:** after hosts added titles to sponsor seats in the dashboard, every titled seat in RSVP step 2 offered "Was <invited name> · Undo" on load, and Undo stripped the title.
+- **Root cause:** the client compared the seat's current name with the invited name, so any host rename read as a guest change. Round 1 swung to the shown name for every seat, which removed Undo from a guest's own earlier substitute.
+- **Rule:** when a guest-facing control compares names, list each source of a name difference (host rename, host title, guest substitute, guest edit this visit) in the brief and give each an expected behaviour and a spec or unit case. Match a title against a closed list (`src/lib/rsvp/titles.ts`), never "any prefix".
+- **Check:** `tests/rsvp-paths.spec.ts` covers the titled fixture, the plain host rename and the resent substitute; `tests/rsvp-unit.test.ts` rejects a non-title prefix.
+- **Guard:** none
+- **Paths:** `src/components/sections/Rsvp.astro`, `src/lib/rsvp/**`, `src/components/admin/**`, `src/pages/admin/**`

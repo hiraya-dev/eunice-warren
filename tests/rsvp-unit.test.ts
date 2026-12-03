@@ -20,6 +20,7 @@ import { SLIPPER_SIZES } from "../src/lib/rsvp/slippers.ts";
 import { rsvpSubmitInput } from "../src/lib/rsvp/input.ts";
 import { MAX_SEATS } from "../src/lib/rsvp/limits.ts";
 import { lastUpdatedText } from "../src/lib/rsvp/last-updated.ts";
+import { isTitledName } from "../src/lib/rsvp/titles.ts";
 import { buildFindActionResponse, runGreetAction } from "../src/lib/guest-actions.ts";
 import type { PreviousRsvp } from "../src/lib/rsvp/store.ts";
 import {
@@ -58,6 +59,24 @@ test("builds ticket data and an RFC 5545 calendar event", () => {
 
 test("normalizes accents, case, and spacing", () => {
   assert.equal(normalizeGuestName("  Sofía   CRUZ "), "sofia cruz");
+});
+
+test("recognizes titled host display names", () => {
+  const invited = "Leo Lajara";
+  for (const honorific of ["Ninong", "Ninang", "Mayor", "Mayora", "Hon", "Dr", "Atty", "Engr"]) {
+    assert.equal(isTitledName(`${honorific} ${invited}`, invited), true);
+    assert.equal(isTitledName(`${honorific}. ${invited}`, invited), true);
+    assert.equal(isTitledName(`${honorific.toUpperCase()} ${invited}`, invited), true);
+  }
+  assert.equal(isTitledName("Hon. Mayor Wilson Maralit", "Wilson Maralit"), true);
+  assert.equal(isTitledName("Mayora Olalia Maralit", "Olalia Maralit"), true);
+});
+
+test("rejects non-title, equal, and substitute display names", () => {
+  assert.equal(isTitledName("Friend Leo Lajara", "Leo Lajara"), false);
+  assert.equal(isTitledName("Leo Lajara", "Leo Lajara"), false);
+  assert.equal(isTitledName("Ninong Leo Lajara Jr.", "Leo Lajara"), false);
+  assert.equal(isTitledName("Ninong Olyn Lajara", "Leo Lajara"), false);
 });
 
 test("matches invited-name spelling variants without changing the display name", () => {
