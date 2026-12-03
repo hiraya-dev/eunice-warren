@@ -257,6 +257,7 @@ const {
   import { actions, isInputError } from "astro:actions";
   import type { Invite } from "@/lib/rsvp/store";
   import { normalizeGuestName } from "@/lib/rsvp/store";
+  import { isTitledName } from "@/lib/rsvp/titles";
   import { lastUpdatedText } from "@/lib/rsvp/last-updated";
   import { SLIPPER_SIZES } from "@/lib/rsvp/slippers";
   import { createTurnstileController, isFakeTurnstileMode } from "@/scripts/turnstile";
@@ -297,9 +298,7 @@ const {
         let step: "1" | "2" | "3" | "sent" = "1";
         const seatUndoBaseline = (seat: Seat) => {
           if (!seat.original || !seat.shownName) return seat.original;
-          const original = normalizeGuestName(seat.original);
-          const shown = normalizeGuestName(seat.shownName);
-          return shown !== original && shown.endsWith(` ${original}`) ? seat.shownName : seat.original;
+          return isTitledName(seat.shownName, seat.original) ? seat.shownName : seat.original;
         };
         const heading = () =>
           root.querySelector<HTMLElement>(
