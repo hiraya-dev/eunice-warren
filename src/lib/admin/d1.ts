@@ -26,7 +26,7 @@ import { SLIPPER_SIZES } from "../rsvp/slippers.ts";
 import { songKey } from "./presentation.ts";
 import { guestNameKey, guestSurnameKey } from "../rsvp/store.ts";
 import { MAX_SEATS } from "../rsvp/limits.ts";
-import { duplicateNameKey } from "./names.ts";
+import { duplicateNameKey, givenName } from "./names.ts";
 
 const TICKET_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 
@@ -352,7 +352,7 @@ export function createD1AdminStore(database: D1Database): AdminStore {
       slippers: rowSeats
         .filter((s) => s.coming && s.name)
         .map((s) => ({
-          firstName: s.name!.trim().split(/\s+/)[0]!,
+          firstName: givenName(s.name!),
           size: s.slipperSize,
         })),
       seatChange: changes.length > 0,

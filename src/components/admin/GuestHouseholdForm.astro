@@ -1,6 +1,10 @@
 ---
 import type { AdminHousehold } from "@/lib/admin/store";
-import { suggestInvitationName, generateHostId } from "@/lib/admin/names";
+import {
+  suggestInvitationName,
+  generateHostId,
+  givenName,
+} from "@/lib/admin/names";
 import { renamedDetails } from "./renamed-details";
 
 interface DraftSeat {
@@ -125,9 +129,7 @@ const titleParts: [string, string] =
   props.variant === "new"
     ? ["Who are you", "inviting?"]
     : (() => {
-        const firstNames = invitedMemberNames.map(
-          (name) => name.split(/\s+/)[0],
-        );
+        const firstNames = invitedMemberNames.map(givenName);
         if (firstNames.length > 3) return splitLast(invitationName);
         if (firstNames.length < 2)
           return splitLast(firstNames[0] ?? invitationName);

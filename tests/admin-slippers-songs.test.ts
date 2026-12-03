@@ -101,7 +101,7 @@ test("D1 admin stores count slipper branches and return all sizes", async () => 
     household: string,
     submittedAt: string,
     attending: number,
-    seats: Array<[number, number, string | null]>,
+    seats: Array<[number, number, string | null, string?]>,
   ) => {
     database.db
       .prepare(
@@ -118,22 +118,22 @@ test("D1 admin stores count slipper branches and return all sizes", async () => 
     const responseId = Number(
       database.db.prepare("SELECT last_insert_rowid() AS id").get()?.id,
     );
-    for (const [seatId, isAttending, size] of seats)
+    for (const [seatId, isAttending, size, name = household] of seats)
       database.db
         .prepare(
           "INSERT INTO response_seats (response_id,seat_id,kind,name,attending,slipper_size) VALUES (?,?,?,?,?,?)",
         )
-        .run(responseId, seatId, "member", household, isAttending, size);
+        .run(responseId, seatId, "member", name, isAttending, size);
   };
   addHousehold("latest");
   const latestW = addSeat("latest", 1);
   const latestM = addSeat("latest", 2);
   addResponse("latest", "2026-11-19T00:00:00Z", 1, [
-    [latestW, 1, "W 5"],
+    [latestW, 1, "W 5", "Ninong Antonio Resma"],
     [latestM, 1, "M 6"],
   ]);
   addResponse("latest", "2026-11-20T00:00:00Z", 1, [
-    [latestW, 1, "W 7"],
+    [latestW, 1, "W 7", "Ninong Antonio Resma"],
     [latestM, 0, "M 6"],
   ]);
   addHousehold("tie");
@@ -164,6 +164,18 @@ test("D1 admin stores count slipper branches and return all sizes", async () => 
     [unknownSeat, 1, "W 15"],
   ]);
   const store = createD1AdminStore(database);
+  const latestRow = (await store.getRsvpList()).rows.find(
+    (row) => row.id === "latest",
+  )!;
+  assert.deepEqual(
+    latestRow.slippers.map((slipper) => slipper.firstName),
+    ["Antonio"],
+  );
+  assert.equal(
+    (await store.getRsvpList()).rows.find((row) => row.id === "small")!
+      .slippers[0]?.firstName,
+    "small",
+  );
   const order = await store.getSlipperOrder();
   assert.equal(order.women.length + order.men.length, 28);
   assert.deepEqual(

@@ -1,5 +1,6 @@
 import { test, expect, type Page, type TestInfo } from "@playwright/test";
 import { fakeAdminFixtures } from "../src/lib/admin/fake";
+import { givenName } from "../src/lib/admin/names";
 import { withAdminLock } from "./helpers/admin-lock";
 
 const activeFixtures = fakeAdminFixtures.filter((row) => !row.archivedAt);
@@ -32,6 +33,9 @@ const openSeatFixture = fakeAdminFixtures.find(
 )!;
 const twoMemberFixture = fakeAdminFixtures.find(
   (row) => row.id === "hh-merly-ben",
+)!;
+const titledFixture = fakeAdminFixtures.find(
+  (row) => row.id === "hh-admin-activity",
 )!;
 
 const uniqueSurname = (
@@ -429,6 +433,17 @@ test.describe("guest list drawer", () => {
     const limTitle = page.locator("[data-admin-drawer] h2");
     await expect(limTitle).toHaveText("Kat");
     await expect(limTitle).not.toContainText("Jonas");
+
+    await page.goto(`/admin/guests?edit=${titledFixture.id}`);
+    const titledMember = titledFixture.seats.find(
+      (seat) => seat.kind === "member" && seat.name,
+    )!;
+    const titledFirstName = givenName(titledMember.name!);
+    const titledTitle = page.locator("[data-admin-drawer] h2");
+    await expect(titledTitle).toHaveText(titledFirstName);
+    await expect(titledTitle).not.toContainText(
+      titledMember.name!.split(/\s+/)[0]!,
+    );
 
     await page.goto(`/admin/guests?edit=${twoMemberFixture.id}`);
     const memberNames = twoMemberFixture.seats

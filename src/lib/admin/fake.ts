@@ -21,7 +21,7 @@ import { guestNameKey, guestSurnameKey } from "../rsvp/store.ts";
 import { MAX_SEATS } from "../rsvp/limits.ts";
 import { SLIPPER_SIZES } from "../rsvp/slippers.ts";
 import { songKey } from "./presentation.ts";
-import { duplicateNameKey } from "./names.ts";
+import { duplicateNameKey, givenName } from "./names.ts";
 
 const TICKET_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 
@@ -197,11 +197,11 @@ export const fakeAdminFixtures: AdminHousehold[] = [
   {
     id: "hh-admin-activity",
     label: "ADMIN_ACTIVITY_FIXTURE",
-    displayName: "Admin Activity Family",
+    displayName: "Principal Sponsors",
     notes: "Dedicated no-JS activity fixture",
     updatedAt: "2026-11-21T10:00:00.000Z",
     seats: [
-      seat(1, "Activity Parent", "Activity Parent"),
+      seat(1, "Ninong Antonio Resma", "Antonio Resma"),
       seat(2, null, null, "plus_one", { state: "open" }),
     ],
     seatCount: 2,
@@ -295,7 +295,7 @@ export const fakeAdminResponses: FakeAdminResponse[] = [
     id: 10,
     householdId: "hh-admin-activity",
     submittedAt: "2026-10-01T10:00:00+08:00",
-    respondentName: "Activity Parent",
+    respondentName: "Antonio Resma",
     attending: true,
     email: "activity@example.com",
     note: null,
@@ -304,7 +304,7 @@ export const fakeAdminResponses: FakeAdminResponse[] = [
     seats: [
       {
         seatId: 1,
-        name: "Activity Parent",
+        name: "Ninong Antonio Resma",
         attending: true,
         slipperSize: null,
       },
@@ -556,7 +556,7 @@ const makeFakeRsvpRow = (row: AdminHousehold): AdminRsvpRow => {
     slippers: seats
       .filter((s) => s.coming && s.name)
       .map((s) => ({
-        firstName: s.name!.split(/\s+/)[0]!,
+        firstName: givenName(s.name!),
         size: s.slipperSize,
       })),
     seatChange: seatChanges.length > 0,
