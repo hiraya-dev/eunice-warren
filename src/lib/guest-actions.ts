@@ -151,7 +151,8 @@ export async function runSubmitAction(
       email: input.email,
       note: input.note,
     };
-    await store.submit(submission);
+    const saved = await store.submit(submission);
+    if (saved && !saved.saved) return { ok: true as const };
     onSuccess?.({
       householdId: result.householdId,
       householdName: result.invite.householdName,
