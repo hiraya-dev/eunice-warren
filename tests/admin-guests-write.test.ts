@@ -4,6 +4,7 @@ import { createD1AdminStore } from "../src/lib/admin/d1.ts";
 import {
   createFakeAdminStore,
   fakeAdminFixtures,
+  fakeAdminResponses,
 } from "../src/lib/admin/fake.ts";
 import { StaleHouseholdError } from "../src/lib/admin/store.ts";
 import { createD1RsvpStore, InviteChangedError } from "../src/lib/rsvp/d1.ts";
@@ -1289,6 +1290,120 @@ test("fake refuses removing a trailing seat with response activity", async () =>
     ok: false,
     message: "Seat 2 has activity. Review or retire this seat first.",
   });
+});
+
+function fakeFourSeatShrink() {
+  const row = fakeAdminFixtures.find(
+    (fixture) => fixture.id === "hh-admin-activity",
+  )!;
+  const response = fakeAdminResponses.find(
+    (value) => value.householdId === row.id,
+  )!;
+  const originalRow = structuredClone(row);
+  const originalResponse = structuredClone(response);
+  const input = (overrides: Record<number, string> = {}) => ({
+    id: row.id,
+    updatedAt: row.updatedAt,
+    displayName: row.displayName,
+    notes: row.notes,
+    seatCount: 2,
+    seats: row.seats.map((seat) => ({
+      id: seat.id ?? seat.slot,
+      name: overrides[seat.slot] ?? seat.name ?? "",
+      invitedName: seat.invitedName ?? undefined,
+    })),
+  });
+  row.seats.push({ ...row.seats[1], id: 3, slot: 3, name: null });
+  row.seats.push({ ...row.seats[1], id: 4, slot: 4, name: null });
+  row.seatCount = 4;
+  return {
+    row,
+    response,
+    input,
+    restore() {
+      Object.assign(row, originalRow);
+      row.seats = originalRow.seats;
+      Object.assign(response, originalResponse);
+      response.seats = originalResponse.seats;
+    },
+  };
+}
+
+test("fake rejects a stored name on any seat removed by a multi-seat shrink", async () => {
+  const context = fakeFourSeatShrink();
+  try {
+    context.row.seats[2].name = "Stored Guest";
+    const before = structuredClone(context.row);
+    assert.deepEqual(
+      await createFakeAdminStore().saveHousehold(context.input(), "host@example.com"),
+      {
+        ok: false,
+        message: "Seat 3 has activity. Review or retire this seat first.",
+      },
+    );
+    assert.deepEqual(context.row, before);
+  } finally {
+    context.restore();
+  }
+});
+
+test("fake rejects a same-save name on any seat removed by a multi-seat shrink", async () => {
+  const context = fakeFourSeatShrink();
+  try {
+    const before = structuredClone(context.row);
+    assert.deepEqual(
+      await createFakeAdminStore().saveHousehold(
+        context.input({ 3: " Draft Guest " }),
+        "host@example.com",
+      ),
+      {
+        ok: false,
+        message: "Seat 3 has activity. Review or retire this seat first.",
+      },
+    );
+    assert.deepEqual(context.row, before);
+  } finally {
+    context.restore();
+  }
+});
+
+test("fake rejects response activity on any seat removed by a multi-seat shrink", async () => {
+  const context = fakeFourSeatShrink();
+  try {
+    context.response.seats.push({
+      ...context.response.seats[1],
+      seatId: 3,
+      name: "Response Guest",
+      attending: true,
+    });
+    const before = structuredClone(context.row);
+    assert.deepEqual(
+      await createFakeAdminStore().saveHousehold(context.input(), "host@example.com"),
+      {
+        ok: false,
+        message: "Seat 3 has activity. Review or retire this seat first.",
+      },
+    );
+    assert.deepEqual(context.row, before);
+  } finally {
+    context.restore();
+  }
+});
+
+test("fake safely shrinks seats when every removed seat is empty", async () => {
+  const context = fakeFourSeatShrink();
+  try {
+    assert.deepEqual(
+      await createFakeAdminStore().saveHousehold(context.input(), "host@example.com"),
+      { ok: true },
+    );
+    assert.equal(
+      context.row.seats.filter((seat) => seat.status !== "retired").length,
+      2,
+    );
+  } finally {
+    context.restore();
+  }
 });
 
 test("fake assigned-seat retirement validates before mutating", async () => {
