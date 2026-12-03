@@ -141,6 +141,39 @@ test.describe("RSVP paths", () => {
     await expect(section.locator("#rsvp-seat-0")).toBeChecked();
   });
 
+  test("uses the host display name as the renamed seat undo baseline", { tag: ["@single"] }, async ({ page }) => {
+    const section = rsvp(page);
+    const hostName = renamedSeat.seatList![0].name!;
+    const editedName = "Guest Edited Name";
+    await findInvite(page, renamedSeat.members[0], renamedSeat);
+
+    const row = section.locator("[data-rsvp-seat-list] .rsvp_seat-row").first();
+    const action = row.locator("[data-rsvp-seat-action]");
+    const changeLine = row.locator(".rsvp_seat-change-line");
+    await expect(row.locator(".rsvp_seat-name")).toHaveText(hostName);
+    await expect(changeLine).toBeHidden();
+
+    await action.click();
+    await row.locator("#rsvp-seat-name-0").fill(editedName);
+    await row.locator(".rsvp_seat-edit > button").first().click();
+    await expect(changeLine).toBeVisible();
+    await expect(changeLine).toContainText(hostName);
+    await changeLine.locator("button").click();
+    await expect(row.locator(".rsvp_seat-name")).toHaveText(hostName);
+    await expect(changeLine).toBeHidden();
+
+    await row.locator("[data-rsvp-seat-action]").click();
+    await row.locator("#rsvp-seat-name-0").fill(editedName);
+    await row.locator(".rsvp_seat-edit > button").first().click();
+    await row.locator("[data-rsvp-seat-action]").click();
+    const editChange = row.locator(".rsvp_seat-change");
+    await expect(editChange).toBeVisible();
+    await expect(editChange).toContainText(hostName);
+    await row.locator(".rsvp_seat-change + button").click();
+    await expect(row.locator("#rsvp-seat-name-0")).toHaveValue(hostName);
+    await expect(editChange).toBeHidden();
+  });
+
   test("clears slipper sizes after declining and re-ticking a seat", { tag: ["@single"] }, async ({ page }) => {
     const section = rsvp(page);
     await findInvite(page, santos.members[0], santos);

@@ -476,6 +476,7 @@ const {
           const list = root.querySelector<HTMLElement>("[data-rsvp-seat-list]")!;
           list.replaceChildren();
           seats.forEach((seat, index) => {
+            const baseline = seat.shownName ?? seat.original;
             const row = document.createElement("div");
             row.className = "rsvp_seat-row";
             row.dataset.seatIndex = String(index);
@@ -536,15 +537,15 @@ const {
                 if (event.key === "Escape") { editingSeat = -1; renderSeats(index, "action"); }
               });
               editWrap.append(input, done, message);
-              if (seat.original && normalizeGuestName(seat.name) !== normalizeGuestName(seat.original)) {
+              if (baseline && normalizeGuestName(seat.name) !== normalizeGuestName(baseline)) {
                 const changed = document.createElement("span");
                 changed.className = "rsvp_seat-change";
-                changed.textContent = copy.copy.was.replace("{name}", () => seat.original!);
+                changed.textContent = copy.copy.was.replace("{name}", () => baseline);
                 const undo = document.createElement("button");
                 undo.type = "button";
                 undo.textContent = copy.copy.undo;
                 undo.setAttribute("aria-label", copy.copy.undoChange.replace("{name}", () => seat.name));
-                undo.addEventListener("click", () => { seat.name = seat.original!; renderSeats(index, "action"); });
+                undo.addEventListener("click", () => { seat.name = baseline; renderSeats(index, "action"); });
                 editWrap.append(changed, undo);
               }
               row.append(editWrap);
@@ -566,15 +567,15 @@ const {
             action.dataset.rsvpSeatAction = "true";
             action.addEventListener("click", () => { editingSeat = index; renderSeats(); });
             row.append(action);
-            if (seat.original && normalizeGuestName(seat.name) !== normalizeGuestName(seat.original) && seat.name) {
+            if (baseline && normalizeGuestName(seat.name) !== normalizeGuestName(baseline) && seat.name) {
               const change = document.createElement("div");
               change.className = "rsvp_seat-change-line";
-              change.textContent = copy.copy.was.replace("{name}", () => seat.original!);
+              change.textContent = copy.copy.was.replace("{name}", () => baseline);
               const undo = document.createElement("button");
               undo.type = "button";
               undo.textContent = copy.copy.undo;
               undo.setAttribute("aria-label", copy.copy.undoChange.replace("{name}", () => seat.name));
-              undo.addEventListener("click", () => { seat.name = seat.original!; renderSeats(index, "action"); });
+              undo.addEventListener("click", () => { seat.name = baseline; renderSeats(index, "action"); });
               change.append(" ", undo);
               row.append(change);
             } else if (seat.original === null && seat.name) {
