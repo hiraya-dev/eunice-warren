@@ -295,6 +295,12 @@ const {
         let seats: Seat[] = [];
         let editingSeat = -1;
         let step: "1" | "2" | "3" | "sent" = "1";
+        const seatUndoBaseline = (seat: Seat) => {
+          if (!seat.original || !seat.shownName) return seat.original;
+          const original = normalizeGuestName(seat.original);
+          const shown = normalizeGuestName(seat.shownName);
+          return shown !== original && shown.endsWith(` ${original}`) ? seat.shownName : seat.original;
+        };
         const heading = () =>
           root.querySelector<HTMLElement>(
             `[data-rsvp-panel="${step}"] [data-rsvp-heading]`,
@@ -476,7 +482,7 @@ const {
           const list = root.querySelector<HTMLElement>("[data-rsvp-seat-list]")!;
           list.replaceChildren();
           seats.forEach((seat, index) => {
-            const baseline = seat.shownName ?? seat.original;
+            const baseline = seatUndoBaseline(seat);
             const row = document.createElement("div");
             row.className = "rsvp_seat-row";
             row.dataset.seatIndex = String(index);

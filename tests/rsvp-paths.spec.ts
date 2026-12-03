@@ -18,6 +18,7 @@ const santos = fakeFixtures.find((invite) => invite.id === "santos")!;
 const cruz = fakeFixtures.find((invite) => invite.id === "cruz")!;
 const lim = fakeFixtures.find((invite) => invite.id === "lim")!;
 const renamedSeat = fakeFixtures.find((invite) => invite.id === "renamed-seat-test")!;
+const titledSeat = fakeFixtures.find((invite) => invite.id === "titled-seat-test")!;
 const limLock = join(tmpdir(), `eunice-warren-lim-${createHash("sha1").update(process.cwd()).digest("hex").slice(0, 12)}`);
 const withLimLock = async (run: () => Promise<void>) => {
   for (;;) {
@@ -139,15 +140,24 @@ test.describe("RSVP paths", () => {
     const section = rsvp(page);
     await findInvite(page, renamedSeat.members[0], renamedSeat);
     await expect(section.locator("#rsvp-seat-0")).toBeChecked();
+    await expect(section.locator("[data-rsvp-seat-list] .rsvp_seat-row").first().locator(".rsvp_seat-change-line")).toBeVisible();
+    await expect(section.locator("[data-rsvp-seat-list] .rsvp_seat-row").first().locator(".rsvp_seat-change-line")).toContainText(renamedSeat.seatList![0].invitedName!);
   });
 
-  test("uses the host display name as the renamed seat undo baseline", { tag: ["@single"] }, async ({ page }) => {
+  test("uses a titled host display name as the renamed seat undo baseline", { tag: ["@single"] }, async ({ page }) => {
     const section = rsvp(page);
-    const hostName = renamedSeat.seatList![0].name!;
-    const editedName = "Guest Edited Name";
-    await findInvite(page, renamedSeat.members[0], renamedSeat);
+    const hostName = titledSeat.seatList![0].name!;
+    const editedName = `${titledSeat.members[0]} Edited`;
+    await findInvite(page, titledSeat.members[0], titledSeat);
 
-    const row = section.locator("[data-rsvp-seat-list] .rsvp_seat-row").first();
+    const rows = section.locator("[data-rsvp-seat-list] .rsvp_seat-row");
+    await expect(rows).toHaveCount(titledSeat.seats);
+    for (const [index, seat] of titledSeat.seatList!.entries()) {
+      await expect(rows.nth(index).locator(".rsvp_seat-name")).toHaveText(seat.name!);
+    }
+    await expect(section.locator(".rsvp_seat-change-line")).toHaveCount(0);
+
+    const row = rows.first();
     const action = row.locator("[data-rsvp-seat-action]");
     const changeLine = row.locator(".rsvp_seat-change-line");
     await expect(row.locator(".rsvp_seat-name")).toHaveText(hostName);
