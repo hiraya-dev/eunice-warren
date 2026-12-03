@@ -169,6 +169,9 @@ const copy = data.copy;
     let confetti: HTMLElement[] = [];
     let resizeObserver: ResizeObserver | null = null;
     let resizeHandler: (() => void) | null = null;
+    let ticketBlob: Blob | null = null;
+    let ticketCapture: Promise<Blob> | null = null;
+    let ticketVersion = 0;
     const setScale = () => {
       const mobile = matchMedia("(max-width: 62rem)").matches;
       const availableWidth = mobile
@@ -218,6 +221,9 @@ const copy = data.copy;
       timers = [];
       ticket.classList.remove("is-printing", "is-printed", "is-capture");
       ticket.classList.remove("is-releasing", "is-released");
+      ticketBlob = null;
+      ticketCapture = null;
+      ticketVersion += 1;
       ticket.parentElement!.classList.remove("is-released");
       confetti.forEach((node) => node.remove());
       confetti = [];
@@ -283,6 +289,7 @@ const copy = data.copy;
       ticket.classList.remove("is-printing");
       if (reduced()) {
         ticket.classList.add("is-released");
+        prepareTicket();
         return;
       }
       ticket.classList.add("is-releasing");
@@ -291,8 +298,76 @@ const copy = data.copy;
           ticket.classList.remove("is-releasing");
           ticket.classList.add("is-released");
           burst();
+          prepareTicket();
         }, 650),
       );
+    };
+    const captureTicket = async () => {
+      await document.fonts.ready;
+      const paper = getComputedStyle(popup)
+        .getPropertyValue("--ticket-paper")
+        .match(/url\(["']?([^"')]+)["']?\)/)?.[1];
+      if (paper) {
+        const image = new Image();
+        image.src = paper;
+        await image.decode();
+      }
+      const { domToCanvas } = await import("modern-screenshot");
+      const width = ticket.offsetWidth;
+      const height = ticket.offsetHeight;
+      const canvas = await domToCanvas(ticket, {
+        width,
+        height,
+        scale: 2,
+        style: { transform: "none", rotate: "0deg", boxShadow: "none" },
+        filter: (element) =>
+          !(
+            element instanceof HTMLElement &&
+            element.classList.contains("ticket-popup_shadow")
+          ),
+      });
+      const ticketStyle = getComputedStyle(ticket);
+      const rem = parseFloat(
+        getComputedStyle(document.documentElement).fontSize,
+      );
+      const tearLine =
+        ((parseFloat(ticketStyle.getPropertyValue("--ticket-tear-line")) *
+          rem) /
+          ticket.offsetHeight) *
+        canvas.height;
+      const notchRadius =
+        ((parseFloat(ticketStyle.getPropertyValue("--ticket-notch-radius")) *
+          rem) /
+          ticket.offsetWidth) *
+        canvas.width;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Canvas unavailable");
+      context.globalCompositeOperation = "destination-out";
+      context.beginPath();
+      context.arc(0, tearLine, notchRadius, 0, Math.PI * 2);
+      context.moveTo(canvas.width + notchRadius, tearLine);
+      context.arc(canvas.width, tearLine, notchRadius, 0, Math.PI * 2);
+      context.fill();
+      context.globalCompositeOperation = "source-over";
+      return await new Promise<Blob>((resolve, reject) =>
+        canvas.toBlob(
+          (blob) =>
+            blob ? resolve(blob) : reject(new Error("PNG unavailable")),
+          "image/png",
+        ),
+      );
+    };
+    const prepareTicket = () => {
+      const version = ticketVersion;
+      const capture = captureTicket();
+      ticketCapture = capture;
+      void capture
+        .then((blob) => {
+          if (version === ticketVersion && ticketCapture === capture) {
+            ticketBlob = blob;
+          }
+        })
+        .catch(() => {});
     };
     const print = () => {
       clear();
@@ -379,55 +454,31 @@ const copy = data.copy;
         button.disabled = true;
         button.textContent = copy.copy.savingButton;
         error.hidden = true;
-        ticket.classList.add("is-capture");
         try {
-          const { domToCanvas } = await import("modern-screenshot");
-          const canvas = await domToCanvas(ticket, {
-            scale: 2,
-            style: { transform: "none", rotate: "0deg", boxShadow: "none" },
-            filter: (element) =>
-              !(
-                element instanceof HTMLElement &&
-                element.classList.contains("ticket-popup_shadow")
-              ),
+          const blob = ticketBlob ?? (await (ticketCapture ?? captureTicket()));
+          const file = new File([blob], ticketFilename(detail.inviteId), {
+            type: "image/png",
           });
-          const ticketStyle = getComputedStyle(ticket);
-          const rem = parseFloat(
-            getComputedStyle(document.documentElement).fontSize,
-          );
-          const tearLine =
-            (parseFloat(
-              ticketStyle.getPropertyValue("--ticket-tear-line"),
-            ) *
-              rem /
-              ticket.offsetHeight) *
-            canvas.height;
-          const notchRadius =
-            (parseFloat(
-              ticketStyle.getPropertyValue("--ticket-notch-radius"),
-            ) *
-              rem /
-              ticket.offsetWidth) *
-            canvas.width;
-          const context = canvas.getContext("2d");
-          if (!context) throw new Error("Canvas unavailable");
-          context.globalCompositeOperation = "destination-out";
-          context.beginPath();
-          context.arc(0, tearLine, notchRadius, 0, Math.PI * 2);
-          context.moveTo(canvas.width + notchRadius, tearLine);
-          context.arc(canvas.width, tearLine, notchRadius, 0, Math.PI * 2);
-          context.fill();
-          context.globalCompositeOperation = "source-over";
-          const dataUrl = canvas.toDataURL("image/png");
-          const link = document.createElement("a");
-          link.href = dataUrl;
-          link.download = ticketFilename(detail.inviteId);
-          link.click();
+          if (navigator.canShare?.({ files: [file] })) {
+            try {
+              await navigator.share({ files: [file] });
+            } catch (shareError) {
+              if ((shareError as { name?: string }).name !== "AbortError") {
+                throw shareError;
+              }
+            }
+          } else {
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = file.name;
+            link.click();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+          }
         } catch {
           error.textContent = copy.copy.saveError;
           error.hidden = false;
         } finally {
-          ticket.classList.remove("is-capture");
           button.disabled = false;
           button.textContent = copy.copy.save;
         }
@@ -1130,8 +1181,13 @@ const copy = data.copy;
         font-size: 2rem;
         line-height: 1;
       }
-      .ticket-popup_message p {
+      .ticket-popup_message p:not(.ticket-popup_error) {
         display: none;
+      }
+      .ticket-popup_error {
+        order: 3;
+        width: 100%;
+        text-align: center;
       }
       .ticket-popup_graphic-wrap {
         order: 1;
