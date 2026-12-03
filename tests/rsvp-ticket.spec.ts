@@ -258,6 +258,41 @@ test.describe("RSVP ticket popup", () => {
     await expect(dialog.locator("[data-ticket-error]")).toBeVisible();
   });
 
+  test("retries the capture on tap when the pre-render failed", async ({ page }) => {
+    await page.addInitScript(() => {
+      const state = { failures: 0, shares: 0 };
+      Object.assign(window, { __ticketRetryState: state });
+      const decode = HTMLImageElement.prototype.decode;
+      HTMLImageElement.prototype.decode = function () {
+        if (!this.isConnected && this.src.includes("postcard-paper") && !state.failures) {
+          state.failures += 1;
+          return Promise.reject(new DOMException("Decode failed", "EncodingError"));
+        }
+        return decode.call(this);
+      };
+      Object.defineProperty(navigator, "canShare", { value: () => true, configurable: true });
+      Object.defineProperty(navigator, "share", {
+        value: () => {
+          state.shares += 1;
+          return Promise.resolve();
+        },
+        configurable: true,
+      });
+    });
+    const retryState = () =>
+      page.evaluate(
+        () =>
+          (window as typeof window & { __ticketRetryState: { failures: number; shares: number } })
+            .__ticketRetryState,
+      );
+    await page.goto("/");
+    const dialog = await accept(page);
+    await expect.poll(async () => (await retryState()).failures).toBe(1);
+    await dialog.locator("[data-ticket-save]").click();
+    await expect.poll(async () => (await retryState()).shares).toBe(1);
+    await expect(dialog.locator("[data-ticket-save]")).toBeEnabled();
+    await expect(dialog.locator("[data-ticket-error]")).toBeHidden();
+  });
 
   test("reduced motion opens with the ticket visible", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });

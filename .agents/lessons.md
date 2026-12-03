@@ -487,6 +487,16 @@ Maintenance rules (`--check` enforces the mechanical ones):
 - **Guard:** none
 - **Paths:** `src/components/sections/Rsvp.astro`, `src/components/admin/**`
 
+### L-089 — A cached promise forgets its own rejection
+- **Date:** 2026-12-03
+- **Trigger:** PR #210, CHANGES_REQUIRED: the ticket pre-render kept its rejected capture promise, so every later Save tap awaited the same failure and showed the error until the ticket was reprinted
+- **Symptom:** after one failed background job, the button that reuses its result fails on every tap, while the old code, which recomputed on tap, recovered.
+- **Root cause:** the client script cached the in-flight promise for reuse and cleared only the resolved value, never the promise itself when it rejected.
+- **Rule:** when a client script caches an in-flight promise (pre-render, prefetch), its rejection handler clears that cache slot if it still holds the same promise, so the next user action starts a fresh attempt. The brief names the fail-then-retry case.
+- **Check:** a spec fails the first background attempt, then triggers the action and expects success with no error (`tests/rsvp-ticket.spec.ts` "retries the capture on tap when the pre-render failed").
+- **Guard:** none
+- **Paths:** `src/components/**`, `src/scripts/**`
+
 ## Data and backend
 
 ### L-045 — External data the user owns is read-only

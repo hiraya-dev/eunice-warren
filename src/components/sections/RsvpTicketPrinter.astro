@@ -367,7 +367,9 @@ const copy = data.copy;
             ticketBlob = blob;
           }
         })
-        .catch(() => {});
+        .catch(() => {
+          if (ticketCapture === capture) ticketCapture = null;
+        });
     };
     const print = () => {
       clear();
