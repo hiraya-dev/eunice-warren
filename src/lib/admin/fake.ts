@@ -755,26 +755,30 @@ export function createFakeAdminStore(options: { removedSongIds?: Set<number> } =
         };
     }
     if (input.seatCount < active.length) {
-      const trailing = active.at(-1)!;
-      if (trailing.name)
-        return {
-          ok: false as const,
-          message: `Seat ${trailing.slot} has activity. Review or retire this seat first.`,
-        };
-      if (
-        row.assignedSeatIds?.includes(trailing.id ?? trailing.slot) ||
-        fakeAdminResponses.some(
-          (response) =>
-            response.householdId === row.id &&
-            response.seats.some(
-              (value) => value.seatId === (trailing.id ?? trailing.slot),
-            ),
+      for (const seat of active.slice(input.seatCount)) {
+        const inputSeat = input.seats.find(
+          (value) => value.id === seat.id && !value.retire,
+        );
+        if (seat.name || inputSeat?.name.trim())
+          return {
+            ok: false as const,
+            message: `Seat ${seat.slot} has activity. Review or retire this seat first.`,
+          };
+        if (
+          row.assignedSeatIds?.includes(seat.id ?? seat.slot) ||
+          fakeAdminResponses.some(
+            (response) =>
+              response.householdId === row.id &&
+              response.seats.some(
+                (value) => value.seatId === (seat.id ?? seat.slot),
+              ),
+          )
         )
-      )
-        return {
-          ok: false as const,
-          message: `Seat ${trailing.slot} has activity. Review or retire this seat first.`,
-        };
+          return {
+            ok: false as const,
+            message: `Seat ${seat.slot} has activity. Review or retire this seat first.`,
+          };
+      }
     }
     const candidates = input.seats
       .filter(
